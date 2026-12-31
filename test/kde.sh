@@ -1,6 +1,6 @@
 #!/bin/bash
 # Avvia un vero Plasma 6 su uno schermo virtuale, installa SnowDesk, lo imposta e fotografa il desktop.
-cd ~; export XDG_RUNTIME_DIR=/tmp/run-prova LANG=C.UTF-8 QT_QUICK_BACKEND=software KWIN_COMPOSE=Q LIBGL_ALWAYS_SOFTWARE=1 SNOWDESK_DEBUG=1 QT_FORCE_STDERR_LOGGING=1 QT_ASSUME_STDERR_HAS_CONSOLE=1 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland; mkdir -p $XDG_RUNTIME_DIR ~/Desktop; chmod 700 $XDG_RUNTIME_DIR
+cd ~; export XDG_RUNTIME_DIR=/tmp/run-prova LANG=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 SNOWDESK_DEBUG=1 QT_FORCE_STDERR_LOGGING=1 QT_ASSUME_STDERR_HAS_CONSOLE=1 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland; mkdir -p $XDG_RUNTIME_DIR ~/Desktop; chmod 700 $XDG_RUNTIME_DIR
 tar xzf SnowDesk-KDE.tar.gz; for i in 1 2 3; do echo "prova $i" > ~/Desktop/nota$i.txt; done; mkdir -p ~/Desktop/cartella; printf '[Desktop Entry]\nType=Link\nName=Web\nIcon=internet-web-browser\nURL=https://kde.org\n' > ~/Desktop/web.desktop
 cat > dentro.sh <<'S'
 cd ~/SnowDesk-KDE && ./install.sh; kpackagetool6 -t Plasma/Wallpaper -l 2>/dev/null | grep -i snow
