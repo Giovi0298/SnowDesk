@@ -65,7 +65,7 @@ Live snow wallpaper for Windows: snow piles up on your desktop icons, with skier
 2. Open `SnowDesk.exe`. There is nothing to install.
 3. If "Windows protected your PC" appears: **More info → Run anyway**. The program is not digitally signed.
 
-All options are in the menu of the snowflake icon near the clock. The menu is currently in Italian; `README.txt` in the zip translates it. `SnowDesk.exe /gatto` sends out the snowcat from a shortcut.
+All options are in the menu of the snowflake icon near the clock. The menu is in Italian on Italian Windows and in English everywhere else. `SnowDesk.exe /gatto` sends out the snowcat from a shortcut.
 
 ### Privacy
 

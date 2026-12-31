@@ -4,6 +4,7 @@
 #ifndef UNICODE
 #define UNICODE
 #endif
+#undef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #define NOMINMAX
 #include <windows.h>
@@ -28,6 +29,11 @@
 #define WS_EX_NOREDIRECTIONBITMAP 0x00200000L
 #endif
 static const GUID SID_TopBrowser = { 0x4C96BE40, 0x915C, 0x11CF, { 0x99, 0xD3, 0x00, 0xAA, 0x00, 0x4A, 0xE8, 0x37 } };
+// Testi in italiano se Windows e' in italiano, altrimenti in inglese.
+static const wchar_t* tr(const wchar_t* it, const wchar_t* en) {
+    static const bool ital = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_ITALIAN;
+    return ital ? it : en;
+}
 static const wchar_t* REGKEY = L"Software\\SnowDesk";
 static const wchar_t* RUNKEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
@@ -284,7 +290,7 @@ static void layout() {
     if (memDC) { SelectObject(memDC, oldBmp); DeleteObject(dib); DeleteDC(memDC); memDC = nullptr; }
     BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
     void* bits = nullptr; memDC = CreateCompatibleDC(nullptr); dib = CreateDIBSection(memDC, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!dib) { MessageBoxW(nullptr, L"Memoria grafica insufficiente.", L"SnowDesk", MB_ICONERROR); ExitProcess(1); }
+    if (!dib) { MessageBoxW(nullptr, tr(L"Memoria grafica insufficiente.", L"Not enough graphics memory."), L"SnowDesk", MB_ICONERROR); ExitProcess(1); }
     oldBmp = SelectObject(memDC, dib);
     C.px = (uint32_t*)bits; C.W = w; C.H = h; C.ox = v.left; C.oy = v.top; bg.assign((size_t)w * h, 0); C.bg = bg.data();
     std::vector<RECT> full; for (auto& m : ms) full.push_back(m.rcMonitor);
@@ -482,17 +488,17 @@ static const wchar_t* hotName = nullptr;
 static void relayout(DWORD ms) { dirtyLayout = true; layoutAt = GetTickCount() + ms; }
 static void menu() {
     HMENU m = CreatePopupMenu(); auto chk = [](bool b) { return (UINT)(MF_STRING | (b ? MF_CHECKED : 0)); };
-    AppendMenuW(m, chk(cfgInt == 0), M_LIGHT, L"Neve leggera"); AppendMenuW(m, chk(cfgInt == 1), M_MED, L"Neve media"); AppendMenuW(m, chk(cfgInt == 2), M_STORM, L"Bufera");
+    AppendMenuW(m, chk(cfgInt == 0), M_LIGHT, tr(L"Neve leggera", L"Light snow")); AppendMenuW(m, chk(cfgInt == 1), M_MED, tr(L"Neve media", L"Medium snow")); AppendMenuW(m, chk(cfgInt == 2), M_STORM, tr(L"Bufera", L"Blizzard"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    std::wstring cat = L"Fai passare il gatto delle nevi"; if (hotName) cat += std::wstring(L"\t") + hotName;
-    AppendMenuW(m, MF_STRING, M_CAT, cat.c_str()); AppendMenuW(m, chk(W.catAuto), M_CATAUTO, L"Gatto automatico quando la neve \u00e8 alta");
-    HMENU t = CreatePopupMenu(); AppendMenuW(t, chk(cfgThr == 0), M_TLOW, L"Bassa (da 15 a 6 pixel)"); AppendMenuW(t, chk(cfgThr == 1), M_TMED, L"Media (da 25 a 10 pixel)"); AppendMenuW(t, chk(cfgThr == 2), M_THIGH, L"Alta (da 45 a 18 pixel)");
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)t, L"Soglia del gatto"); AppendMenuW(m, chk(W.skiOn), M_SKI, L"Sciatori di fondo"); AppendMenuW(m, chk(cfgMount), M_MOUNT, L"Montagne sotto le icone");
+    std::wstring cat = tr(L"Fai passare il gatto delle nevi", L"Send out the snowcat"); if (hotName) cat += std::wstring(L"\t") + hotName;
+    AppendMenuW(m, MF_STRING, M_CAT, cat.c_str()); AppendMenuW(m, chk(W.catAuto), M_CATAUTO, tr(L"Gatto automatico quando la neve \u00e8 alta", L"Automatic snowcat when snow is deep"));
+    HMENU t = CreatePopupMenu(); AppendMenuW(t, chk(cfgThr == 0), M_TLOW, tr(L"Bassa (da 15 a 6 pixel)", L"Low (15 down to 6 pixels)")); AppendMenuW(t, chk(cfgThr == 1), M_TMED, tr(L"Media (da 25 a 10 pixel)", L"Medium (25 down to 10 pixels)")); AppendMenuW(t, chk(cfgThr == 2), M_THIGH, tr(L"Alta (da 45 a 18 pixel)", L"High (45 down to 18 pixels)"));
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)t, tr(L"Soglia del gatto", L"Snowcat threshold")); AppendMenuW(m, chk(W.skiOn), M_SKI, tr(L"Sciatori di fondo", L"Cross-country skiers")); AppendMenuW(m, chk(cfgMount), M_MOUNT, tr(L"Montagne sotto le icone", L"Mountains below the icons"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, chk(!cfgOwn), M_SCENE, L"Paesaggio invernale"); AppendMenuW(m, chk(cfgOwn), M_OWN, L"Il mio sfondo attuale"); AppendMenuW(m, MF_STRING, M_NEW, L"Genera un nuovo paesaggio");
+    AppendMenuW(m, chk(!cfgOwn), M_SCENE, tr(L"Paesaggio invernale", L"Winter scenery")); AppendMenuW(m, chk(cfgOwn), M_OWN, tr(L"Il mio sfondo attuale", L"My current wallpaper")); AppendMenuW(m, MF_STRING, M_NEW, tr(L"Genera un nuovo paesaggio", L"Generate new scenery"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, M_CLEAR, L"Togli tutta la neve"); AppendMenuW(m, chk(outlines), M_OUT, L"Mostra i contorni rilevati (diagnosi)"); AppendMenuW(m, chk(autorun()), M_AUTO, L"Avvia con Windows");
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, M_EXIT, L"Esci");
+    AppendMenuW(m, MF_STRING, M_CLEAR, tr(L"Togli tutta la neve", L"Clear all snow")); AppendMenuW(m, chk(outlines), M_OUT, tr(L"Mostra i contorni rilevati (diagnosi)", L"Show detected outlines (diagnostics)")); AppendMenuW(m, chk(autorun()), M_AUTO, tr(L"Avvia con Windows", L"Start with Windows"));
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, M_EXIT, tr(L"Esci", L"Quit"));
     POINT p; GetCursorPos(&p); SetForegroundWindow(hTray); SetTimer(hTray, 1, 16, nullptr);
     int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hTray, nullptr);
     KillTimer(hTray, 1); DestroyMenu(m);
@@ -536,7 +542,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     CreateMutexW(nullptr, TRUE, L"SnowDesk_istanza");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (wantCat) { if (HWND h = FindWindowW(L"SnowDeskTray", nullptr)) PostMessageW(h, WM_CAT, 0, 0); return 0; }
-        MessageBoxW(nullptr, L"SnowDesk \u00e8 gi\u00e0 in funzione: cerca il fiocco vicino all'orologio.", L"SnowDesk", MB_ICONINFORMATION); return 0; }
+        MessageBoxW(nullptr, tr(L"SnowDesk \u00e8 gi\u00e0 in funzione: cerca il fiocco vicino all'orologio.", L"SnowDesk is already running: look for the snowflake near the clock."), L"SnowDesk", MB_ICONINFORMATION); return 0; }
     ULONG_PTR gdi; Gdiplus::GdiplusStartupInput gi; Gdiplus::GdiplusStartup(&gdi, &gi, nullptr);
     timeBeginPeriod(1);
     seed = GetTickCount() * 2654435761u; W.rng.s = seed | 1;
@@ -554,7 +560,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     cfgThr = regGet(L"SogliaGatto", 1); applyThr(); W.skiOn = regGet(L"Sciatori", 1) != 0;
     W.catAuto = regGet(L"GattoAuto", 1) != 0;
     if (RegisterHotKey(hTray, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'G')) hotName = L"Ctrl+Alt+G";
-    else if (RegisterHotKey(hTray, 1, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 'G')) hotName = L"Ctrl+Alt+Maiusc+G";
+    else if (RegisterHotKey(hTray, 1, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 'G')) hotName = tr(L"Ctrl+Alt+Maiusc+G", L"Ctrl+Alt+Shift+G");
     if (wantCat) W.startCat();
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr); std::thread th(iconThread);
 
