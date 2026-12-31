@@ -20,6 +20,6 @@ S
 cat > fuori.sh <<'S'
 if [ "$MODE" = x11 ]; then Xvfb :7 -screen 0 1600x900x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:7 QT_QPA_PLATFORM=xcb; (kwin_x11 > ~/kwin.log 2>&1 &); sleep 5
 else (kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen --socket wayland-prova > ~/kwin.log 2>&1 &); sleep 6; export WAYLAND_DISPLAY=wayland-prova QT_QPA_PLATFORM=wayland; fi
-export MODE; bash dentro.sh
+export MODE; dbus-update-activation-environment --all; bash dentro.sh
 S
 export MODE; timeout -k 3 300 dbus-run-session -- bash fuori.sh > fuori.log 2>&1 < /dev/null; grep -vE "dbus-daemon|portal" fuori.log | tail -30; echo "--- kwin"; tail -6 kwin.log; echo "--- plasmashell"; grep -E "SNOWDESK|snowdesk|Snow|Covered" ps.log | tail -30
