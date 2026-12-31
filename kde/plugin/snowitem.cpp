@@ -119,9 +119,10 @@ private:
         if (!m_area && window()) { QList<QQuickItem*> q{ window()->contentItem() }; for (int d = 0; !q.isEmpty() && d < 3000 && !m_area; d++) { QQuickItem* i = q.takeFirst(); if (has(i, "availableScreenRect")) m_area = i; q += i->childItems(); } }
         return m_area;
     }
+    static QString title(QQuickItem* d) { return d->property(has(d, "display") ? "display" : "name").toString(); }    // cambia fra le versioni di Plasma 6
     void collect(QQuickItem* i, QList<QQuickItem*>& out, int depth) {
         if (depth > 40 || i == this) return;
-        if (has(i, "iconArea") && has(i, "dragImageBeingGenerated")) { if (i->isVisible() && !i->property("blank").toBool()) out += i; return; }
+        if (has(i, "iconArea") && has(i, "labelArea") && has(i, "blank")) { if (i->isVisible() && !i->property("blank").toBool()) out += i; return; }
         for (QQuickItem* c : i->childItems()) if (c->isVisible()) collect(c, out, depth + 1);
     }
     // Quattro volte al secondo: dove sono le icone, che forma hanno, dove finisce lo spazio libero.
@@ -133,7 +134,7 @@ private:
             auto* icon = qvariant_cast<QQuickItem*>(d->property("iconArea")); if (!icon || icon->width() < 8) continue;
             const double side = std::max(icon->width(), icon->height()); const QPointF c = icon->mapToItem(this, QPointF(icon->width() / 2, icon->height() / 2)); const int size = qRound(side * m_scale);
             if (c.x() < 0 || c.y() < 0 || c.x() > width() || c.y() > height()) continue;
-            QString name = d->property("display").toString(); name += QLatin1Char('#') + QString::number(twins[name]++); const QString look = QString::number(size); m_rects.append({ name, d->mapRectToItem(this, QRectF(0, 0, d->width(), d->height())) });
+            QString name = title(d); name += QLatin1Char('#') + QString::number(twins[name]++); const QString look = QString::number(size); m_rects.append({ name, d->mapRectToItem(this, QRectF(0, 0, d->width(), d->height())) });
             Seen& s = m_seen[name]; if (s.look != look && !s.pending) shape(name, icon, size, look);
             std::vector<float> base = (int)s.base.size() == size ? s.base : iconShape(size, 2);
             list->push_back({ name.toStdString(), float((c.x() - side / 2) * m_scale), float((c.y() - side / 2) * m_scale), std::move(base) });
@@ -157,7 +158,7 @@ private:
         const QPointF p = mapFromScene(scene); const qint64 t = m_clock.elapsed(); const float dt = std::max<qint64>(4, t - m_lastT) / 1000.f; const float S = float(m_scale);
         if (m_havePos) { const double a = 1 - std::exp(-dt / .05); m_vel += ((p - m_last) / dt - m_vel) * a; }
         if (drag) {
-            if (!m_drag) { m_drag = true; m_vel = {}; QList<QQuickItem*> all; if (window()) collect(window()->contentItem(), all, 0); QHash<QString, int> tw; for (auto* d : all) { QString n = d->property("display").toString(); n += QLatin1Char('#') + QString::number(tw[n]++); if (d->property("selected").toBool() || n == m_pressIcon) post([k = n.toStdString()](Host& h) { h.beginDrag(k); }); } }
+            if (!m_drag) { m_drag = true; m_vel = {}; QList<QQuickItem*> all; if (window()) collect(window()->contentItem(), all, 0); QHash<QString, int> tw; for (auto* d : all) { QString n = title(d); n += QLatin1Char('#') + QString::number(tw[n]++); if (d->property("selected").toBool() || n == m_pressIcon) post([k = n.toStdString()](Host& h) { h.beginDrag(k); }); } }
             const QPointF d = p - mapFromScene(m_press); const float dx = d.x() * S, dy = d.y() * S, vx = m_vel.x() * S, vy = m_vel.y() * S; post([=](Host& h) { h.dragTo(dx, dy, vx, vy); });
         } else if (m_havePos && dt < .4f) { const float x0 = m_last.x() * S, y0 = m_last.y() * S, x1 = p.x() * S, y1 = p.y() * S; post([=](Host& h) { h.W.brush(x0, y0, x1, y1, dt); }); }
         m_last = p; m_lastT = t; m_havePos = true;
