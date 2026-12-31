@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [ { "Name": "Giovi0298" } ],
+        "Description": "Living snow that settles on your desktop icons, with mountains, lifts, skiers and snowcats",
+        "Description[it]": "Neve viva che si posa sulle icone, con montagne, impianti, sciatori e gatti delle nevi",
+        "Icon": "weather-snow",
+        "Id": "io.github.giovi0298.snowdesk",
+        "License": "MIT",
+        "Name": "SnowDesk",
+        "Version": "@VERSION@",
+        "Website": "https://github.com/Giovi0298/SnowDesk"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

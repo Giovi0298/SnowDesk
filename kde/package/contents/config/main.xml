@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="Snow" type="Int"><default>100</default></entry>
+    <entry name="Wind" type="Int"><default>100</default></entry>
+    <entry name="IconSnow" type="Bool"><default>true</default></entry>
+    <entry name="Hold" type="Int"><default>100</default></entry>
+    <entry name="Pointer" type="Bool"><default>true</default></entry>
+    <entry name="Mount" type="Bool"><default>true</default></entry>
+    <entry name="Height" type="Int"><default>100</default></entry>
+    <entry name="Lift" type="Bool"><default>true</default></entry>
+    <entry name="Tow" type="Bool"><default>true</default></entry>
+    <entry name="Ski" type="Bool"><default>true</default></entry>
+    <entry name="SkiFloor" type="Bool"><default>true</default></entry>
+    <entry name="SkiMount" type="Bool"><default>true</default></entry>
+    <entry name="SkiAmount" type="Int"><default>1</default></entry>
+    <entry name="SkiFall" type="Bool"><default>true</default></entry>
+    <entry name="Cat" type="Bool"><default>true</default></entry>
+    <entry name="CatFloor" type="Bool"><default>true</default></entry>
+    <entry name="CatMount" type="Bool"><default>true</default></entry>
+    <entry name="CatMode" type="Int"><default>0</default></entry>
+    <entry name="CatHi" type="Int"><default>25</default></entry>
+    <entry name="CatLo" type="Int"><default>10</default></entry>
+    <entry name="CatEvery" type="Int"><default>60</default></entry>
+    <entry name="Fps" type="Int"><default>30</default></entry>
+    <entry name="Seed" type="Int"><default>7</default></entry>
+    <entry name="Raise" type="Int"><default>0</default></entry>
+    <entry name="Image" type="String"><default></default></entry>
+    <entry name="Pause" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

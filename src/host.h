@@ -8,7 +8,8 @@
 struct Host {
     enum { SNOW, WIND, ICON_SNOW, HOLD, POINTER, MOUNT, HEIGHT, LIFT, TOW, SKI, SKI_FLOOR, SKI_MOUNT, SKI_AMOUNT, SKI_FALL, CAT, CAT_FLOOR, CAT_MOUNT, CAT_MODE, CAT_HI, CAT_LO, CAT_EVERY, NPARAM };
     int par[NPARAM] = { 100, 100, 1, 100, 1, 1, 100, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 25, 10, 60 };
-    struct HIcon { Surf* s; float hx, hy; int size; bool seen, plan; };
+    enum { REST, DRAG, DROP, SETTLE };
+    struct HIcon { Surf* s; float hx, hy; int size; bool seen, plan; int st = REST; float t = 0; };
 
     World W; Canvas C; std::vector<uint32_t> px, bg; std::map<std::string, HIcon> icons;
     int w = 0, h = 0, floorY = 0; uint32_t seed = 1; Surf *floor = nullptr, *mount = nullptr; bool replan = false; float planWait = 0;
@@ -65,10 +66,26 @@ struct Host {
         if (it == icons.end()) { Surf* s = W.add(false, x, y, std::move(base)); s->maxH = size * 0.5f; icons[key] = { s, x, y, size, true, plan }; replan = true; return; }
         HIcon& i = it->second; i.seen = true; i.plan = plan; if (i.s->base != base) { i.s->base = std::move(base); for (int c = 0; c < size; c++) if (i.s->base[c] >= NOBASE) i.s->h[c] = 0; }
         if (std::fabs(i.hx - x) < .5f && std::fabs(i.hy - y) < .5f) return;
-        if (i.s->x == i.hx && i.s->y == i.hy) { if (std::hypot(i.hx - x, i.hy - y) > size * 2.5f) W.shedAll(i.s); i.s->x = x; i.s->y = y; }   // spostata di colpo lontano: la neve cade
+        if (i.st == DROP) {                                 // rilasciata: se si e' agganciata vicino, la neve la segue
+            if (std::hypot(x - i.s->x, y - i.s->y) < size * 2.2f) i.st = SETTLE; else { W.shedAll(i.s); i.st = REST; i.s->x = x; i.s->y = y; }
+        } else if (i.st == SETTLE || i.st == DRAG) {}
+        else if (i.s->x == i.hx && i.s->y == i.hy) { if (std::hypot(i.hx - x, i.hy - y) > size * 2.5f) W.shedAll(i.s); i.s->x = x; i.s->y = y; }   // spostata di colpo lontano: la neve cade
         i.hx = x; i.hy = y; replan = true;
     }
     void endIcons() { for (auto it = icons.begin(); it != icons.end();) { if (it->second.seen) { ++it; continue; } W.shedAll(it->second.s); W.remove(it->second.s); it = icons.erase(it); replan = true; } }
+    // ---- trascinamento di un'icona (desktop): la neve segue la copia che si sposta
+    void beginDrag(const std::string& key) { auto it = icons.find(key); if (it != icons.end()) it->second.st = DRAG; }
+    bool dragging() const { for (auto& p : icons) if (p.second.st == DRAG) return true; return false; }
+    void dragTo(float dx, float dy, float vx, float vy) { for (auto& p : icons) if (p.second.st == DRAG) { HIcon& i = p.second; i.s->held = true; i.s->x = i.hx + dx; i.s->y = i.hy + dy; i.s->vx = vx; i.s->vy = vy; } }
+    void endDrag() { for (auto& p : icons) if (p.second.st == DRAG) { HIcon& i = p.second; i.st = DROP; i.t = 0; i.s->held = false; i.s->vx = i.s->vy = 0; } }
+    void stepDrag(float dt) {
+        for (auto& p : icons) {
+            HIcon& i = p.second; const float d = std::hypot(i.hx - i.s->x, i.hy - i.s->y);
+            if (i.st == DROP && (i.t += dt) > 0.8f) { if (d < i.size * .7f) i.st = SETTLE; else { W.shedAll(i.s); i.st = REST; i.s->x = i.hx; i.s->y = i.hy; } }   // non si e' mossa: la neve cade
+            else if (i.st == SETTLE) { const float k = 1 - std::exp(-dt * 18); i.s->x += (i.hx - i.s->x) * k; i.s->y += (i.hy - i.s->y) * k; if (d < .6f) { i.st = REST; i.s->x = i.hx; i.s->y = i.hy; } }
+        }
+    }
+
     // Scorrimento delle pagine (telefono): tutte le icone si spostano insieme, la neve cade se il gesto e' brusco.
     void shiftIcons(float dx, float dt) {
         for (auto& p : icons) { HIcon& i = p.second; float nx = i.hx + dx; i.s->vx = dt > 0 ? i.s->vx + ((nx - i.s->x) / dt - i.s->vx) * std::min(1.f, dt / 0.05f) : 0; if (std::fabs(i.s->vx) < 1) i.s->vx = 0; i.s->x = nx; i.s->held = i.s->vx != 0; }
@@ -79,10 +96,10 @@ struct Host {
 
     void step(float dt) {
         if (!floor) return;
-        planWait -= dt;
-        if (mount && replan && planWait <= 0) {
+        stepDrag(dt); planWait -= dt;
+        if (mount && (replan || dragging()) && planWait <= 0) {
             replan = false; planWait = 0.15f; std::vector<IRect> b;
-            for (auto& p : icons) if (p.second.plan) { const HIcon& i = p.second; const float m = i.size * 0.29f; b.push_back({ (int)(i.hx - m), (int)i.hy, (int)(i.hx + i.size + m), (int)(i.hy + i.size * 1.8f) }); }
+            for (auto& p : icons) if (p.second.plan) { const HIcon& i = p.second; const float m = i.size * 0.29f; const float x = i.st == REST ? i.hx : i.s->x, y = i.st == REST ? i.hy : i.s->y; b.push_back({ (int)(x - m), (int)y, (int)(x + i.size + m), (int)(y + i.size * 1.8f) }); }
             W.planMount(*mount, b, 0);
         }
         W.step(dt);

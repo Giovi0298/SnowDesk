@@ -1,0 +1,31 @@
+name: KDE (prova)
+on: { workflow_dispatch: {}, push: { branches: [kde] } }
+permissions: { contents: read }
+jobs:
+  compila:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq qt6-base-dev qt6-declarative-dev libgl1-mesa-dev > /dev/null
+      - run: ./kde/build.sh -DCMAKE_CXX_FLAGS=-DSNOWDESK_TEST
+      - uses: actions/upload-artifact@v4
+        with: { name: kde, path: dist/SnowDesk-KDE.tar.gz }
+  prova:
+    needs: compila
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kde }
+      - run: pacman -Syu --noconfirm --needed plasma-desktop kwin dolphin breeze-icons ttf-dejavu qt6-tools python-pillow sudo mesa konsole > /tmp/pac.txt 2>&1 || (tail -30 /tmp/pac.txt; exit 1); pacman -Q plasma-desktop plasma-workspace qt6-base
+      - run: useradd -m prova && chmod 755 "$GITHUB_WORKSPACE" && cp SnowDesk-KDE.tar.gz test/kde.sh /home/prova/ && mkdir -p /tmp/shots && chmod 777 /tmp/shots && sudo -u prova bash /home/prova/kde.sh
+      - if: always()
+        run: |
+          python - <<'P'
+          import base64,glob,io
+          from PIL import Image
+          for f in sorted(glob.glob('/tmp/shots/*.png')):
+              im=Image.open(f).convert('RGB'); im.thumbnail((1200,900)); b=io.BytesIO(); im.save(b,'JPEG',quality=74); d=base64.b64encode(b.getvalue()).decode()
+              for k in range(0,len(d),6000): print('@@IMG',f[11:-4],d[k:k+6000])
+          P

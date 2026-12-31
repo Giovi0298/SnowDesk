@@ -14,3 +14,4 @@ local.properties
 *.apk
 *.keystore
 *.jks
+kde/package/contents/ui/engine/*.so
