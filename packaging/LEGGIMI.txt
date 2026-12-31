@@ -1,0 +1,41 @@
+SNOWDESK - Windows 10/11 a 64 bit. Non serve installare nulla.
+
+AVVIO
+1. Estrai lo zip in una cartella (non avviarlo da dentro lo zip).
+2. Doppio clic su SnowDesk.exe.
+   Se compare "PC protetto da Windows": Ulteriori informazioni > Esegui comunque.
+   (Il programma non ha una firma digitale. Il codice completo e' su https://github.com/Giovi0298/SnowDesk)
+
+USO
+Clic sull'icona con il fiocco vicino all'orologio (a volte e' sotto la freccetta ^):
+intensita' della neve, paesaggio o il tuo sfondo, togli la neve, avvio con Windows, Esci.
+
+GATTO DELLE NEVI
+Parte da solo quando la neve in basso supera la soglia alta e continua a passare
+finche' non torna alla soglia bassa. Le soglie si scelgono dal menu ("Soglia del gatto").
+Per un passaggio subito: Ctrl+Alt+G, oppure dal menu.
+Se Ctrl+Alt+G e' gia' usato da un altro programma diventa Ctrl+Alt+Maiusc+G
+(il menu mostra sempre quella attiva).
+Vuoi un'icona sul desktop? Crea un collegamento a SnowDesk.exe e, nelle Proprieta',
+aggiungi  /gatto  in fondo alla casella "Destinazione", fuori dalle virgolette.
+
+SCIATORI
+Compaiono da soli, a singoli o in gruppetti. Si disattivano dal menu.
+Colpiscili col mouse in movimento: cadono e poi si rialzano. Colpo forte = capriola.
+
+MONTAGNE
+Seguono la posizione delle icone: alte dove sotto c'e' spazio, basse dove le icone
+arrivano in fondo. Si ridisegnano mentre sposti un'icona. Sopra si posa la neve e
+passano un secondo gatto e altri sciatori.
+Si attivano e disattivano dal menu: "Montagne sotto le icone".
+
+AGGIORNARE DA UNA VERSIONE PRECEDENTE
+Dal menu scegli Esci, poi sostituisci il vecchio SnowDesk.exe con quello nuovo.
+
+SE LA NEVE NON COMBACIA CON LE ICONE
+Dal menu attiva "Mostra i contorni rilevati": una linea rossa deve seguire il bordo
+superiore di ogni icona.
+
+RIMOZIONE
+Se hai attivato "Avvia con Windows", toglilo dal menu. Poi Esci e cancella la cartella.
+Le uniche tracce sono le preferenze in HKEY_CURRENT_USER\Software\SnowDesk.

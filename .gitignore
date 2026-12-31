@@ -1,0 +1,8 @@
+dist/
+*.exe
+*.pdb
+*.raw
+*.mp4
+.zig-cache/
+zig-cache/
+log.txt

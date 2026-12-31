@@ -1,0 +1,44 @@
+name: Build & release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        run: ./test/run.sh
+
+      - name: Build
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet ziglang==0.17.1
+          ZIG="$RUNNER_TEMP/venv/bin/python -m ziglang" ./build.sh
+          mkdir -p dist/SnowDesk
+          cp dist/SnowDesk.exe LICENSE dist/SnowDesk/
+          for f in LEGGIMI.txt README.txt; do sed 's/$/\r/' "packaging/$f" > "dist/SnowDesk/$f"; done
+          cd dist && zip -qr SnowDesk.zip SnowDesk && sha256sum SnowDesk.exe SnowDesk.zip | tee SHA256SUMS.txt
+
+      # Una nuova release per ogni nuovo numero in VERSION / one release per new VERSION
+      - name: Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(tr -d '[:space:]' < VERSION)
+          if gh release view "v$V" > /dev/null 2>&1; then echo "v$V already released"; exit 0; fi
+          awk -v v="## $V" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > dist/notes.md
+          gh release create "v$V" dist/SnowDesk.zip dist/SnowDesk.exe dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "SnowDesk $V" --notes-file dist/notes.md --latest
