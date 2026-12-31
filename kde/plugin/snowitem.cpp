@@ -83,6 +83,7 @@ protected:
     }
 
 private:
+    static bool debug() { static const bool d = qEnvironmentVariableIsSet("SNOWDESK_DEBUG"); return d; }
     void post(Job j) { { std::lock_guard<std::mutex> l(m_mx); if (m_jobs.size() < 400) m_jobs.push_back(std::move(j)); } m_cv.notify_all(); }
     void loop() {
         Host h; QElapsedTimer t; t.start(); qint64 last = 0;
@@ -140,7 +141,7 @@ private:
             list->push_back({ name.toStdString(), float((c.x() - side / 2) * m_scale), float((c.y() - side / 2) * m_scale), std::move(base) });
         }
         post([list](Host& h) { h.beginIcons(); for (auto& p : *list) h.place(p.key, std::round(p.x), std::round(p.y), p.base); h.endIcons(); });
-        const QString st = QStringLiteral("icone %1, base %2/%3").arg(all.size()).arg(m_floor).arg(m_size.height()); if (st != m_status) { m_status = st; Q_EMIT statusChanged(); if (qEnvironmentVariableIsSet("SNOWDESK_DEBUG")) { qWarning("SNOWDESK %s", qPrintable(st)); if (!m_rects.isEmpty()) { const QPointF q = mapToGlobal(m_rects.first().second.center()); qWarning("SNOWDESK prima icona %d,%d", int(q.x()), int(q.y() - 12)); } } }
+        const QString st = QStringLiteral("icone %1, base %2/%3").arg(all.size()).arg(m_floor).arg(m_size.height()); if (st != m_status) { m_status = st; Q_EMIT statusChanged(); if (debug()) { qWarning("SNOWDESK %s", qPrintable(st)); if (!m_rects.isEmpty()) { const QPointF q = mapToGlobal(m_rects.first().second.center()); qWarning("SNOWDESK prima icona %d,%d", int(q.x()), int(q.y() - 12)); } } }
     }
     // Il profilo vero dell'icona, dalla sua trasparenza.
     void shape(const QString& name, QQuickItem* icon, int size, const QString& look) {
@@ -158,12 +159,12 @@ private:
         const QPointF p = mapFromScene(scene); const qint64 t = m_clock.elapsed(); const float dt = std::max<qint64>(4, t - m_lastT) / 1000.f; const float S = float(m_scale);
         if (m_havePos) { const double a = 1 - std::exp(-dt / .05); m_vel += ((p - m_last) / dt - m_vel) * a; }
         if (drag) {
-            if (!m_drag) { m_drag = true; m_vel = {}; QList<QQuickItem*> all; if (window()) collect(window()->contentItem(), all, 0); QHash<QString, int> tw; for (auto* d : all) { QString n = title(d); n += QLatin1Char('#') + QString::number(tw[n]++); if (d->property("selected").toBool() || n == m_pressIcon) post([k = n.toStdString()](Host& h) { h.beginDrag(k); }); } }
+            if (!m_drag) { m_drag = true; if (debug()) qWarning("SNOWDESK trascino %s", qPrintable(m_pressIcon)); m_vel = {}; QList<QQuickItem*> all; if (window()) collect(window()->contentItem(), all, 0); QHash<QString, int> tw; for (auto* d : all) { QString n = title(d); n += QLatin1Char('#') + QString::number(tw[n]++); if (d->property("selected").toBool() || n == m_pressIcon) post([k = n.toStdString()](Host& h) { h.beginDrag(k); }); } }
             const QPointF d = p - mapFromScene(m_press); const float dx = d.x() * S, dy = d.y() * S, vx = m_vel.x() * S, vy = m_vel.y() * S; post([=](Host& h) { h.dragTo(dx, dy, vx, vy); });
         } else if (m_havePos && dt < .4f) { const float x0 = m_last.x() * S, y0 = m_last.y() * S, x1 = p.x() * S, y1 = p.y() * S; post([=](Host& h) { h.W.brush(x0, y0, x1, y1, dt); }); }
         m_last = p; m_lastT = t; m_havePos = true;
     }
-    void endDrag() { if (!m_drag) return; m_drag = false; post([](Host& h) { h.endDrag(); }); }
+    void endDrag() { if (!m_drag) return; m_drag = false; if (debug()) post([](Host& h) { for (auto& i : h.icons) if (i.second.st == Host::DRAG) qWarning("SNOWDESK rilascio %s, neve %.0f", i.first.c_str(), i.second.s->total()); }); post([](Host& h) { h.endDrag(); }); }
 };
 
 class SnowDeskPlugin : public QQmlExtensionPlugin {
