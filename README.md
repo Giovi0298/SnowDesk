@@ -4,9 +4,26 @@
 
 ![SnowDesk](docs/preview.gif)
 
+> 🤖 **Wallpaper vibecoded** – ideato da una persona e scritto interamente dall'IA (Claude), conversando.
+> **Vibecoded wallpaper** – designed by a human and written entirely by AI (Claude), through conversation.
+
 ### [⬇️ Download SnowDesk.zip](https://github.com/Giovi0298/SnowDesk/releases/latest/download/SnowDesk.zip)
 
 Windows 10/11 · 64 bit · [tutte le versioni / all releases](https://github.com/Giovi0298/SnowDesk/releases)
+
+## 📷 Foto e video / Photos and videos
+
+| Montagne modellate dalle icone / Mountains shaped by icons | Gatto delle nevi e sciatori / Snowcat and skiers |
+|---|---|
+| ![Desktop](docs/desktop.jpg) | ![Gatto delle nevi / Snowcat](docs/snowcat.jpg) |
+
+**Sciatori colpiti dal mouse / Skiers hit by the mouse**
+
+![Sciatori / Skiers](docs/skiers.gif)
+
+**Video:** [▶️ montagne, gatti e icona spostata / mountains, snowcats and a moved icon](docs/mountains.mp4) · [▶️ cadute e pendenze / tumbles and slopes](docs/skiers.mp4)
+
+*Immagini generate dal motore di SnowDesk; i quadrati colorati sono icone di esempio. / Rendered by the SnowDesk engine; the coloured squares are sample icons.*
 
 ---
 
