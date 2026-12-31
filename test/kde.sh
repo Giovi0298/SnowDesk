@@ -1,18 +1,25 @@
 #!/bin/bash
-# Avvia un vero Plasma 6 su uno schermo virtuale, installa SnowDesk, lo imposta e fotografa il desktop.
-cd ~; export XDG_RUNTIME_DIR=/tmp/run-prova LANG=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 SNOWDESK_DEBUG=1 QT_FORCE_STDERR_LOGGING=1 QT_ASSUME_STDERR_HAS_CONSOLE=1 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland; mkdir -p $XDG_RUNTIME_DIR ~/Desktop; chmod 700 $XDG_RUNTIME_DIR
+# Avvia un vero Plasma 6 su uno schermo virtuale, installa SnowDesk e lo imposta. Uso: kde.sh wayland|x11
+cd ~; MODE=$1; export XDG_RUNTIME_DIR=/tmp/run-prova LANG=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 SNOWDESK_DEBUG=1 QT_FORCE_STDERR_LOGGING=1 XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=$MODE; mkdir -p $XDG_RUNTIME_DIR ~/Desktop; chmod 700 $XDG_RUNTIME_DIR
 tar xzf SnowDesk-KDE.tar.gz; for i in 1 2 3; do echo "prova $i" > ~/Desktop/nota$i.txt; done; mkdir -p ~/Desktop/cartella; printf '[Desktop Entry]\nType=Link\nName=Web\nIcon=internet-web-browser\nURL=https://kde.org\n' > ~/Desktop/web.desktop
 cat > dentro.sh <<'S'
-cd ~/SnowDesk-KDE && ./install.sh; kpackagetool6 -t Plasma/Wallpaper -l 2>/dev/null | grep -i snow
-kbuildsycoca6 > /dev/null 2>&1; plasmashell --no-respawn > /tmp/shots/ps.log 2>&1 & sleep 25
-Q=$(command -v qdbus6 || echo /usr/lib/qt6/bin/qdbus)
+cd ~/SnowDesk-KDE && ./install.sh; kbuildsycoca6 > /dev/null 2>&1; plasmashell --no-respawn > ~/ps.log 2>&1 & sleep 25
+Q=$(command -v qdbus6 || ls /usr/lib/qt6/bin/qdbus)
 $Q org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'desktops().forEach(d => { d.wallpaperPlugin = "io.github.giovi0298.snowdesk"; d.currentConfigGroup = ["Wallpaper", "io.github.giovi0298.snowdesk", "General"]; d.writeConfig("Snow", 280); d.writeConfig("SkiAmount", 2); d.reloadConfig(); print(d.wallpaperPlugin + " " + d.type); });'
-sleep 48; ps -C plasmashell -o pcpu,rss,etime
-konsole --fullscreen > /dev/null 2>&1 & sleep 26; pkill konsole; sleep 2; pgrep plasmashell > /dev/null && echo PLASMA-VIVO
+if [ "$MODE" = x11 ]; then
+  s() { import -window root /tmp/shots/$1.png; }
+  sleep 70; s 1-desktop; ps -C plasmashell -o pcpu,rss
+  X=$(grep -oE "prima icona [0-9]+,[0-9]+" ~/ps.log | tail -1 | grep -oE "[0-9]+,[0-9]+"); IX=${X%,*}; IY=${X#*,}; echo "icona $IX $IY"
+  xdotool mousemove 300 820; for i in $(seq 1 60); do xdotool mousemove $((300+i*14)) 826; sleep .012; done; s 2-mouse
+  xdotool mousemove $IX $IY; sleep .5; xdotool mousedown 1; for i in $(seq 1 70); do xdotool mousemove $((IX+i*6)) $((IY+i*2)); sleep .04; done; s 3-trascino-piano; xdotool mouseup 1; sleep 2; s 4-rilasciata
+  xdotool mousemove 900 500 click 3; sleep 2; s 5-menu; xdotool key Escape
+  konsole > /dev/null 2>&1 & sleep 8; xdotool key super+Page_Up; sleep 1; xdotool search --class konsole windowsize 100% 100% ; sleep 3; pkill konsole
+else sleep 45; ps -C plasmashell -o pcpu,rss; fi
+pgrep plasmashell > /dev/null && echo PLASMA-VIVO
 S
-chmod +x dentro.sh
 cat > fuori.sh <<'S'
-kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen --socket wayland-prova > ~/kwin.log 2>&1 & K=$!
-sleep 6; kill -0 $K || echo "kwin uscito"; ls $XDG_RUNTIME_DIR; export WAYLAND_DISPLAY=wayland-prova QT_QPA_PLATFORM=wayland; dbus-update-activation-environment --all 2>/dev/null; ./dentro.sh; kill $K
+if [ "$MODE" = x11 ]; then Xvfb :7 -screen 0 1600x900x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:7 QT_QPA_PLATFORM=xcb; (kwin_x11 > ~/kwin.log 2>&1 &); sleep 5
+else (kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen --socket wayland-prova > ~/kwin.log 2>&1 &); sleep 6; export WAYLAND_DISPLAY=wayland-prova QT_QPA_PLATFORM=wayland; fi
+export MODE; bash dentro.sh
 S
-timeout -k 3 200 dbus-run-session -- bash fuori.sh > fuori.log 2>&1 < /dev/null; grep -v dbus-daemon fuori.log | tail -30; echo "--- kwin"; tail -15 kwin.log; echo "--- plasmashell"; grep -vE "udisks2|qsqlquery" /tmp/shots/ps.log | tail -40; ls -la /tmp/shots
+export MODE; timeout -k 3 300 dbus-run-session -- bash fuori.sh > fuori.log 2>&1 < /dev/null; grep -vE "dbus-daemon|portal" fuori.log | tail -30; echo "--- kwin"; tail -6 kwin.log; echo "--- plasmashell"; grep -E "SNOWDESK|snowdesk|Snow|Covered" ps.log | tail -30

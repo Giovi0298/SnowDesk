@@ -42,9 +42,6 @@ public:
         m_resize.setSingleShot(true); m_resize.setInterval(120); connect(&m_resize, &QTimer::timeout, this, &SnowItem::rebuild);
         connect(this, &QQuickItem::windowChanged, this, [this](QQuickWindow* w) { if (m_win) m_win->removeEventFilter(this); m_win = w; if (w) w->installEventFilter(this); m_resize.start(); });
         m_thread = std::thread([this] { loop(); });
-#ifdef SNOWDESK_TEST                                     // solo per le prove automatiche: fotografa il desktop
-        for (int k = 1; k < 4; k++) QTimer::singleShot(k * 20000, this, [this, k] { if (!window()) return; auto g = window()->contentItem()->grabToImage(); if (g) connect(g.data(), &QQuickItemGrabResult::ready, this, [g, k, this] { g->image().save(QStringLiteral("/tmp/shots/desktop%1.png").arg(k)); qWarning("SNOWDESK foto %d, in pausa: %d", k, !m_running); }); });
-#endif
     }
     ~SnowItem() override { { std::lock_guard<std::mutex> l(m_mx); m_quit = true; } m_cv.notify_all(); m_thread.join(); }
     QString status() const { return m_status; }
@@ -142,7 +139,7 @@ private:
             list->push_back({ name.toStdString(), float((c.x() - side / 2) * m_scale), float((c.y() - side / 2) * m_scale), std::move(base) });
         }
         post([list](Host& h) { h.beginIcons(); for (auto& p : *list) h.place(p.key, std::round(p.x), std::round(p.y), p.base); h.endIcons(); });
-        const QString st = QStringLiteral("icone %1, base %2/%3").arg(all.size()).arg(m_floor).arg(m_size.height()); if (st != m_status) { m_status = st; Q_EMIT statusChanged(); if (qEnvironmentVariableIsSet("SNOWDESK_DEBUG")) qWarning("SNOWDESK %s", qPrintable(st)); }
+        const QString st = QStringLiteral("icone %1, base %2/%3").arg(all.size()).arg(m_floor).arg(m_size.height()); if (st != m_status) { m_status = st; Q_EMIT statusChanged(); if (qEnvironmentVariableIsSet("SNOWDESK_DEBUG")) { qWarning("SNOWDESK %s", qPrintable(st)); if (!m_rects.isEmpty()) { const QPointF q = mapToGlobal(m_rects.first().second.center()); qWarning("SNOWDESK prima icona %d,%d", int(q.x()), int(q.y() - 12)); } } }
     }
     // Il profilo vero dell'icona, dalla sua trasparenza.
     void shape(const QString& name, QQuickItem* icon, int size, const QString& look) {

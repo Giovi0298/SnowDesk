@@ -7,32 +7,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq qt6-base-dev qt6-declarative-dev libgl1-mesa-dev > /dev/null
-      - run: ./kde/build.sh -DCMAKE_CXX_FLAGS=-DSNOWDESK_TEST
+      - run: ./kde/build.sh
       - uses: actions/upload-artifact@v4
         with: { name: kde, path: dist/SnowDesk-KDE.tar.gz }
-  prova:
-    timeout-minutes: 9
+  # Plasma recente su Wayland: si carica, trova icone e pannello, resta vivo.
+  wayland:
     needs: compila
+    timeout-minutes: 9
     runs-on: ubuntu-latest
+    container: archlinux:latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: kde }
-      - name: Scheda grafica virtuale
-        run: sudo apt-get update -qq; sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" > /dev/null; sudo modprobe vgem; sudo modprobe vkms; sudo chmod 666 /dev/dri/* ; ls -la /dev/dri
-      - name: Plasma
-        run: |
-          mkdir -p shots; cat > dentro-docker.sh <<'S'
-          pacman -Syu --noconfirm --needed plasma-desktop kwin dolphin breeze-icons ttf-dejavu qt6-tools sudo mesa konsole > /tmp/pac.txt 2>&1 || { tail -30 /tmp/pac.txt; exit 1; }
-          pacman -Q plasma-desktop qt6-base; setcap -r /usr/bin/kwin_wayland; useradd -m prova; cp /w/SnowDesk-KDE.tar.gz /w/test/kde.sh /home/prova/; mkdir -p /tmp/shots; chmod 777 /tmp/shots; chmod 666 /dev/dri/*
-          timeout -k 5 260 sudo -u prova bash /home/prova/kde.sh > /tmp/out.txt 2>&1 < /dev/null; pkill -KILL -u prova; cat /tmp/out.txt; cp /tmp/shots/*.png /w/shots/
-          S
-          docker run --rm --privileged -v /dev/dri:/dev/dri -v "$PWD:/w" archlinux:latest bash /w/dentro-docker.sh || true
+      - run: pacman -Syu --noconfirm --needed plasma-desktop kwin breeze-icons ttf-dejavu qt6-tools sudo > /tmp/pac.txt 2>&1 || (tail -30 /tmp/pac.txt; exit 1); pacman -Q plasma-desktop qt6-base
+      - run: setcap -r /usr/bin/kwin_wayland; useradd -m prova; chmod 755 "$GITHUB_WORKSPACE"; cp SnowDesk-KDE.tar.gz test/kde.sh /home/prova/; mkdir -p /tmp/shots; chmod 777 /tmp/shots; (timeout -k 5 200 sudo -u prova bash /home/prova/kde.sh wayland > /tmp/out.txt 2>&1 < /dev/null || true); pkill -KILL -u prova; cat /tmp/out.txt; grep -qE "SNOWDESK icone [1-9]" /tmp/out.txt && grep -q PLASMA-VIVO /tmp/out.txt
+  # Plasma 6.3 su X11: schermate, mouse e trascinamento veri.
+  x11:
+    needs: compila
+    timeout-minutes: 12
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kde }
+      - run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends plasma-desktop plasma-workspace kwin-x11 breeze-icon-theme fonts-dejavu-core qdbus-qt6 kpackagetool6 sudo xvfb xdotool imagemagick python3-pil dbus-x11 libgl1-mesa-dri procps konsole kio6 > /tmp/a.txt 2>&1 || (tail -20 /tmp/a.txt; exit 1); dpkg -l plasma-desktop libqt6core6t64 | tail -2
+      - run: useradd -m prova; chmod 755 "$GITHUB_WORKSPACE"; cp SnowDesk-KDE.tar.gz test/kde.sh /home/prova/; mkdir -p /tmp/shots; chmod 777 /tmp/shots; (timeout -k 5 330 sudo -u prova bash /home/prova/kde.sh x11 > /tmp/out.txt 2>&1 < /dev/null || true); pkill -KILL -u prova; cat /tmp/out.txt
       - run: |
-          pip install -q pillow --break-system-packages; python3 - <<'P'
+          python3 - <<'P'
           import base64,glob,io
           from PIL import Image
-          for f in sorted(glob.glob('shots/*.png')):
+          for f in sorted(glob.glob('/tmp/shots/*.png')):
               im=Image.open(f).convert('RGB'); im.thumbnail((1200,900)); b=io.BytesIO(); im.save(b,'JPEG',quality=74); d=base64.b64encode(b.getvalue()).decode()
-              for k in range(0,len(d),6000): print('@@IMG',f[6:-4],d[k:k+6000])
+              for k in range(0,len(d),6000): print('@@IMG',f[11:-4],d[k:k+6000])
           P
