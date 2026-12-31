@@ -6,7 +6,7 @@ import org.kde.kirigami as Kirigami
 
 Kirigami.FormLayout {
     id: form
-    twinFormLayouts: parentLayout
+    twinFormLayouts: parentLayout ? [parentLayout] : []
     property var parentLayout
     property var configDialog
     property var wallpaperConfiguration

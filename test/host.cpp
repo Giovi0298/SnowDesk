@@ -16,6 +16,11 @@ int main(int argc, char**) {
     auto sum = [&] { float q = 0; for (auto& i : h.icons) q += i.second.s->total(); return q; }; auto page = [&](float sec) { for (int i = 1; i <= sec * 60; i++) { h.shiftIcons(-W * std::min(1.f, i / (sec * 60)), 1 / 60.f); h.step(1 / 60.f); } for (int i = 0; i < 30; i++) { h.shiftIcons(-W, 1 / 60.f); h.step(1 / 60.f); } for (int i = 0; i < 2; i++) h.shiftIcons(0, 0); };
     h.advance(60); float q0 = sum(); page(3.f); float q1 = sum(); check(q1 > q0 * .8f, "pagina scorsa piano: la neve resta"); page(.2f); check(sum() < q1 * .7f, "pagina scorsa di scatto: la neve cade");
     int p[Host::NPARAM]; std::copy(h.par, h.par + Host::NPARAM, p); p[Host::MOUNT] = 0; h.apply(p); for (int i = 0; i < 300; i++) h.step(1 / 30.f); check(!h.mount && h.W.lifts.empty(), "montagne spente"); p[Host::MOUNT] = 1; h.apply(p); for (int i = 0; i < 300; i++) h.step(1 / 30.f); check(h.mount && -h.mount->base[W / 2] > 10, "montagne riaccese");
+    {   // trascinamento: il desktop nasconde l'icona mentre e' in mano, poi la rimette agganciata alla griglia
+        auto one = [&](float x, float y, bool there) { h.beginIcons(); if (there) h.place("t", x, y, iconShape(48, 2)); h.endIcons(); };
+        auto drag = [&](float speed) { one(100, 200, true); h.icons["t"].s->h.assign(48, 6.f); h.beginDrag("t"); const float len = 300; for (float d = 0; d < len; d += speed / 60) { h.dragTo(d, d / 3, speed, speed / 3); h.step(1 / 60.f); one(0, 0, false); } h.endDrag(); for (int i = 0; i < 12; i++) { h.step(1 / 60.f); one(0, 0, false); } one(385, 310, true); for (int i = 0; i < 60; i++) { h.step(1 / 60.f); one(385, 310, true); } float t = h.icons["t"].s->total(); bool at = std::fabs(h.icons["t"].s->x - 385) < 1; one(0, 0, false); return at ? t : -1.f; };
+        float a = drag(200), b = drag(2500); check(a > 200, "icona trascinata piano: la neve la segue"); check(b >= 0 && b < 90, "icona trascinata di scatto: la neve cade");
+    }
     h.beginIcons(); h.endIcons(); check(h.icons.empty(), "icone tolte"); h.resize(H, W, (int)(W * .9f), S, 77, nullptr); h.settle(); h.advance(30); h.render(); check(h.floor->w() == H, "schermo ruotato");
     if (argc > 1) fwrite(h.px.data(), 4, W * H, stdout);
     fprintf(stderr, "residui: nessuno\n"); return bad;

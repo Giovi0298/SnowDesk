@@ -72,7 +72,8 @@ struct Host {
         else if (i.s->x == i.hx && i.s->y == i.hy) { if (std::hypot(i.hx - x, i.hy - y) > size * 2.5f) W.shedAll(i.s); i.s->x = x; i.s->y = y; }   // spostata di colpo lontano: la neve cade
         i.hx = x; i.hy = y; replan = true;
     }
-    void endIcons() { for (auto it = icons.begin(); it != icons.end();) { if (it->second.seen) { ++it; continue; } W.shedAll(it->second.s); W.remove(it->second.s); it = icons.erase(it); replan = true; } }
+    void endIcons() { for (auto it = icons.begin(); it != icons.end();) { if (it->second.seen || it->second.st == DRAG || it->second.st == DROP) { ++it; continue; }   // in mano: il desktop puo' nasconderla
+            W.shedAll(it->second.s); W.remove(it->second.s); it = icons.erase(it); replan = true; } }
     // ---- trascinamento di un'icona (desktop): la neve segue la copia che si sposta
     void beginDrag(const std::string& key) { auto it = icons.find(key); if (it != icons.end()) it->second.st = DRAG; }
     bool dragging() const { for (auto& p : icons) if (p.second.st == DRAG) return true; return false; }
