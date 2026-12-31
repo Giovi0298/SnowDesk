@@ -37,7 +37,7 @@ Sfondo animato per Windows: la neve si posa sulle icone, con sciatori, gatti del
 
 - **Neve** – si accumula sulle icone, seguendone la forma, e in fondo allo schermo. Trascini un'icona piano e la neve resta; di scatto e cade. Il mouse la sposta e la lancia.
 - **Montagne** – si formano in base a dove sono le icone e cambiano quando le sposti.
-- **Seggiovie** – sui pendii più lunghi portano su gli sciatori, che poi scendono in pista.
+- **Seggiovie e skilift** – le prime sui pendii più lunghi, i secondi sulle salite corte: portano su gli sciatori, che poi scendono in pista.
 - **Gatti delle nevi** – partono quando la neve è alta e la riportano sotto la soglia. `Ctrl+Alt+G` per farli passare subito.
 - **Sciatori di fondo** – seguono le pendenze. Se li colpisci col mouse cadono, poi si rialzano.
 
@@ -65,7 +65,7 @@ Live snow wallpaper for Windows: snow piles up on your desktop icons, with skier
 
 - **Snow** – settles on your icons, following their outline, and along the bottom of the screen. Drag an icon slowly and the snow stays on; jerk it and the snow falls off. The mouse pushes and throws it.
 - **Mountains** – take shape from where your icons are, and change as you move them.
-- **Chairlifts** – on the longest slopes they carry skiers up, who then ski back down.
+- **Chairlifts and drag lifts** – the former on the longest slopes, the latter on short climbs: they take skiers up, who then ski back down.
 - **Snowcats** – head out when the snow gets deep and bring it back down. Press `Ctrl+Alt+G` to send them right away.
 - **Cross-country skiers** – follow the slopes. Hit them with the mouse and they tumble, then get back up.
 

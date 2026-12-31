@@ -8,7 +8,7 @@ START
 
 USE
 Click the snowflake near the clock (it may be under the ^ arrow) to open the settings:
-snow, mountains, chairlifts, skiers, snowcat, background and start with Windows.
+snow, mountains, chairlifts, drag lifts, skiers, snowcat, background and start with Windows.
 Right-click the snowflake for a quick menu with Quit.
 Greyed-out options depend on others: the note next to them says what they need.
 

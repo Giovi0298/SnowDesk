@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+**IT**
+- **Skilift** sulle salite corte: trainano gli sciatori con gli sci sulla neve. Si attivano e disattivano dalle impostazioni.
+- Corretto: le casette della seggiovia sparivano sotto la neve alta. Ora casette e piloni di tutti gli impianti poggiano sopra la neve e salgono con lei.
+
+**EN**
+- **Drag lifts** on short climbs: they tow skiers up with their skis on the snow. They can be turned on and off in the settings.
+- Fixed: chairlift huts disappeared under deep snow. Huts and towers of every lift now stand on top of the snow and rise with it.
+
 ## 1.2.0
 
 **IT**

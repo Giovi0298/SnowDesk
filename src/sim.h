@@ -67,18 +67,19 @@ struct Cat {
 struct Skier {
     int floorId, dir; float x, v0, v, ph, amp = 1, wait; uint32_t jacket, pants, hat, ski; bool pack;
     enum { SKI, AIR, DOWN, RISE, QUEUE, RIDE }; int st = SKI;   // in piedi, in volo, a terra, si rialza, in coda, in seggiovia
-    int lift = 0, chair = 0, seat = 0, laps = 0;
+    int lift = 0, chair = 0, seat = 0, laps = 0; bool tow = false;   // tow: trainato dallo skilift, sci sulla neve
     float t = 0, T = 0, z = 0, vz = 0, vx = 0, rot = 0, r0 = 0, r1 = 0;   // rot > 0: cade all'indietro
 };
 
 // Seggiovia: xb stazione a valle, xt stazione a monte (coordinate schermo).
 struct Lift {
-    int id, surfId, d; float xb, xt, p = 0, g = 0; int chairs = 8, towers = 3; bool retire = false;   // d: verso di salita; g: 0..1 montaggio
+    int id, surfId, d; float xb, xt, p = 0, g = 0; int chairs = 8, towers = 3; bool retire = false, tow = false;   // d: verso di salita; g: 0..1 montaggio; tow: skilift
+    std::vector<float> gnd, top;   // per ogni sostegno: superficie della neve e altezza della fune
 };
 
 struct World {
     std::vector<Lift> lifts;
-    bool liftOn = true;
+    bool liftOn = true, towOn = true;
     // parametri regolabili
     float windMul = 1, mountK = 1, catEvery = 0;        // catEvery > 0: gatto a intervalli (secondi)
     bool iconSnow = true, mouseSnow = true, skiFall = true, skiFloor = true, skiMount = true, catOn = true, catFloor = true, catMount = true;
@@ -438,7 +439,7 @@ struct World {
             for (auto& p : surfs) if (p->ground() && !p->gone && skiAllowed(*p) && (!hasMount || rng.f() < 0.75f)) {
                 int n = 0; for (auto& k : skiers) n += k.floorId == p->id;
                 int cap = std::min(5, 1 + (int)(p->w() / (640 * S))); cap = skiAmount == 0 ? std::max(1, cap / 2) : cap * std::max(1, skiAmount);
-                for (auto& l : lifts) if (l.surfId == p->id) cap += 3;
+                for (auto& l : lifts) if (l.surfId == p->id) cap += l.tow ? 2 : 3;
                 if (n < cap && p->total() / std::max(1, p->w()) > 2.5f * S) addSkiers(*p);
             }
         }
@@ -470,16 +471,35 @@ struct World {
     static float baseAt(const Surf& s, float x) { return s.w() ? -s.base[std::max(0, std::min(s.w() - 1, (int)(x - s.x)))] : 0; }
     // Altezza della fune sopra la barra, nel punto x.
     float cable(const Lift& l, const Surf& s, float x) const {
-        const int m = l.towers + 1; float t = std::max(0.f, std::min(1.f, (x - l.xb) / (l.xt - l.xb))) * m; int i = std::min(m - 1, (int)t); t -= i;
-        auto top = [&](int k) { return baseAt(s, l.xb + (l.xt - l.xb) * k / m) + (k == 0 || k == m ? 33 : 74) * S * l.g; };
-        return top(i) + (top(i + 1) - top(i)) * t - 14 * S * t * (1 - t) * l.g;
+        const int m = l.towers + 1; if ((int)l.top.size() != m + 1) return ground(s, x, 6 * S);
+        float t = std::max(0.f, std::min(1.f, (x - l.xb) / (l.xt - l.xb))) * m; int i = std::min(m - 1, (int)t); t -= i;
+        auto top = [&](int k) { return l.gnd[k] + (l.top[k] - l.gnd[k]) * l.g; };
+        return top(i) + (top(i + 1) - top(i)) * t - (l.tow ? 6 : 14) * S * t * (1 - t) * l.g;
+    }
+    // Stazioni e piloni poggiano SOPRA la neve e salgono con lei: niente resta sepolto.
+    void settleLift(Lift& l, const Surf& s, float dt) {
+        const int m = l.towers + 1; const bool init = (int)l.top.size() != m + 1; l.gnd.resize(m + 1); l.top.resize(m + 1);
+        std::vector<float> want(m + 1); auto X = [&](float k) { return l.xb + (l.xt - l.xb) * k / m; };
+        const float hEnd = (l.tow ? 27 : 33) * S, hMid = (l.tow ? 42 : 74) * S, clear = (l.tow ? 24 : 40) * S;
+        for (int k = 0; k <= m; k++) { l.gnd[k] = ground(s, X((float)k), 8 * S); want[k] = l.gnd[k] + (k == 0 || k == m ? hEnd : hMid); }
+        for (int k = 0; k < m; k++) {                                              // dossi fra due piloni: la fune passa sopra
+            float need = 0; for (int q = 1; q < 6; q++) { float t = q / 6.f, c = want[k] + (want[k + 1] - want[k]) * t - (l.tow ? 6 : 14) * S * t * (1 - t);
+                float edge = (k == 0 ? t : k == m - 1 ? 1 - t : 1.f); need = std::max(need, ground(s, X(k + t), 5 * S) + hEnd + (clear - hEnd) * std::min(1.f, edge * 1.5f) - c); }
+            if (need > 0) { if (k > 0) want[k] += need; if (k + 1 < m) want[k + 1] += need; }
+        }
+        const float e = init ? 1 : std::min(1.f, dt * 4); for (int k = 0; k <= m; k++) l.top[k] += (want[k] - l.top[k]) * e;
+    }
+    // Quota su cui poggia la casetta (il punto piu' alto della neve sotto di lei).
+    float hutGround(const Lift& l, const Surf& s, bool top) const {
+        const float x = top ? l.xt : l.xb, o = (float)(top ? l.d : -l.d), a = l.tow ? 5.f : 6.f, b = l.tow ? 21.f : 36.f; float h = -1e9f;
+        for (int i = 0; i <= 4; i++) h = std::max(h, ground(s, x + o * (a + (b - a) * i / 4) * S, 5 * S)); return h;
     }
     static float chairU(const Lift& l, int k) { float u = l.p + (float)k / l.chairs; return u - std::floor(u); }   // 0-0.5 sale, 0.5-1 scende
     Surf* surfOf(int id) { for (auto& p : surfs) if (p->id == id) return p.get(); return nullptr; }
     // Sceglie i pendii piu' lunghi di una montagna: al massimo due.
     void planLifts(Surf& s) {
         const int n = s.w(); std::vector<Lift> want;
-        if (liftOn && !s.gone && n > 10) {
+        if ((liftOn || towOn) && !s.gone && n > 10) {
             auto H = [&](int c) { return -s.target[c]; }; const float hy = 25 * S;
             std::vector<int> ext{ 0 }; int lo = 0, hi = 0, dir = 0;               // minimi e massimi alternati
             for (int c = 1; c < n; c++) {
@@ -489,25 +509,43 @@ struct World {
                 else if (dir <= 0 && H(c) > H(lo) + hy) { ext.push_back(lo); dir = 1; hi = c; }
             }
             ext.push_back(dir > 0 ? hi : dir < 0 ? lo : n - 1);
-            struct Run { float len; Lift l; }; std::vector<Run> run; const int edge = (int)(48 * S);
+            struct Run { float len, rise, raw; Lift l; bool chair = false; }; std::vector<Run> run; const int edge = (int)(48 * S);
             for (size_t i = 0; i + 1 < ext.size(); i++) {
                 int a = ext[i], b = ext[i + 1]; if (H(a) > H(b)) std::swap(a, b);
                 const int d = b > a ? 1 : -1; if (a == b) continue;
-                float ha = H(a), hb = H(b);
-                while (a != b && H(a) < ha + 12 * S) a += d;                      // dove il pendio comincia davvero
-                while (a != b && H(b) > hb - 6 * S) b -= d;
+                float ha = H(a), hb = H(b); const float trim = std::min(1.f, (hb - ha) / (70 * S));
+                while (a != b && H(a) < ha + 12 * S * trim) a += d;                      // dove il pendio comincia davvero
+                while (a != b && H(b) > hb - 6 * S * trim) b -= d;
                 a = std::max(edge, std::min(n - 1 - edge, a)); b = std::max(edge, std::min(n - 1 - edge, b));
                 float len = std::hypot(float(b - a), H(b) - H(a));
-                if ((b - a) * d < 190 * S || H(b) - H(a) < 95 * S) continue;
-                Lift l{ 0, s.id, d, s.x + a, s.x + b }; l.towers = std::max(2, (int)std::lround(std::abs(b - a) / (125 * S)) - 1); l.chairs = std::max(4, (int)(2 * len / (78 * S)));
-                run.push_back({ len, l });
+                if ((b - a) * d < 60 * S) continue;
+                run.push_back({ len, H(b) - H(a), hb - ha, Lift{ 0, s.id, d, s.x + a, s.x + b } });
             }
             std::sort(run.begin(), run.end(), [](const Run& x, const Run& y) { return x.len > y.len; });
-            for (auto& q : run) if (want.size() < 2 && q.len > run[0].len * 0.65f) want.push_back(q.l);
+            std::vector<std::pair<float, float>> busy;                             // spazio gia' occupato dalle casette
+            auto spot = [&](float x, int o, float w) { float a = x - o * 8 * S, b = x + o * w * S; return std::make_pair(std::min(a, b), std::max(a, b)); };
+            auto freeAt = [&](std::pair<float, float> q) { for (auto& z : busy) if (q.first < z.second && q.second > z.first) return false; return true; };
+            int nc = 0; float longest = 0;                                         // seggiovie: i pendii piu' lunghi
+            for (auto& q : run) {
+                if (std::fabs(q.l.xt - q.l.xb) < 190 * S || q.rise < 95 * S || nc >= 2 || q.len < longest * 0.65f) continue;
+                longest = std::max(longest, q.len); q.chair = true; nc++; if (!liftOn) continue;
+                q.l.towers = std::max(2, (int)std::lround(std::fabs(q.l.xt - q.l.xb) / (125 * S)) - 1); q.l.chairs = std::max(4, (int)(2 * q.len / (78 * S)));
+                busy.push_back(spot(q.l.xb, -q.l.d, 41)); busy.push_back(spot(q.l.xt, q.l.d, 41)); want.push_back(q.l);
+            }
+            int nt = 0;                                                            // skilift: solo le salite corte
+            if (towOn) for (auto& q : run) {
+                if (q.chair || q.len > 420 * S || q.raw < 28 * S || nt >= 3) continue;
+                Lift l = q.l; l.tow = true;
+                for (int k = 0; k < 8 && !freeAt(spot(l.xb, -l.d, 25)); k++) l.xb += l.d * 8 * S;       // la casetta si sposta se il posto e' preso
+                for (int k = 0; k < 8 && !freeAt(spot(l.xt, l.d, 25)); k++) l.xt -= l.d * 8 * S;
+                float w = (l.xt - l.xb) * l.d; if (w < 60 * S || !freeAt(spot(l.xb, -l.d, 25)) || !freeAt(spot(l.xt, l.d, 25))) continue;
+                l.towers = std::max(1, (int)std::lround(w / (95 * S)) - 1); l.chairs = std::max(3, (int)(2 * w / (62 * S))); nt++;
+                busy.push_back(spot(l.xb, -l.d, 25)); busy.push_back(spot(l.xt, l.d, 25)); want.push_back(l);
+            }
         }
         for (auto& l : lifts) if (l.surfId == s.id && !l.retire) {
             bool keep = false;
-            for (size_t i = 0; i < want.size(); i++) if (want[i].d == l.d && std::fabs(want[i].xb - l.xb) < 40 * S && std::fabs(want[i].xt - l.xt) < 40 * S) { keep = true; want.erase(want.begin() + i); break; }
+            for (size_t i = 0; i < want.size(); i++) if (want[i].tow == l.tow && want[i].d == l.d && std::fabs(want[i].xb - l.xb) < 40 * S && std::fabs(want[i].xt - l.xt) < 40 * S) { keep = true; want.erase(want.begin() + i); break; }
             l.retire = !keep;
         }
         for (auto& l : want) { l.id = nextId++; lifts.push_back(l); }
@@ -520,11 +558,12 @@ struct World {
                 for (auto& k : skiers) if (k.lift == l.id) dropRider(k);
                 lifts.erase(lifts.begin() + i); continue;
             }
+            settleLift(l, *s, dt);
             float len = std::hypot(l.xt - l.xb, baseAt(*s, l.xt) - baseAt(*s, l.xb)), op = l.p;
-            if (l.g >= 1 || l.retire) l.p += 40 * S * dt / (2 * std::max(60 * S, len));
+            if (l.g >= 1 || l.retire) l.p += (l.tow ? 32 : 40) * S * dt / (2 * std::max(60 * S, len));
             if (l.g >= 1 && !l.retire) for (int k = 0; k < l.chairs; k++) {       // un seggiolino passa a valle: salgono in due
                 float a = op + (float)k / l.chairs, b = l.p + (float)k / l.chairs; if (std::floor(a) == std::floor(b)) continue;
-                int seat = 0; for (auto& q : skiers) if (seat < 2 && q.lift == l.id && q.st == Skier::QUEUE && std::fabs(q.x - l.xb) < 17 * S) { q.st = Skier::RIDE; q.chair = k; q.seat = seat++; q.t = 0; }
+                int seat = 0; for (auto& q : skiers) if (seat < (l.tow ? 1 : 2) && q.lift == l.id && q.st == Skier::QUEUE && std::fabs(q.x - l.xb) < 17 * S) { q.st = Skier::RIDE; q.chair = k; q.seat = seat++; q.t = 0; }
             }
             l.p -= std::floor(l.p) * (l.p > 1000 ? 1 : 0); i++;
         }
@@ -534,6 +573,7 @@ struct World {
         k.lift = 0;
         if (k.st == Skier::QUEUE) k.st = Skier::SKI;
         if (k.st != Skier::RIDE) return;
+        if (k.tow) { k.st = Skier::SKI; k.z = 0; return; }           // era gia' con gli sci a terra
         k.st = Skier::AIR; k.t = 0; k.vz = 20 * S; k.vx = 0; k.T = (k.vz + std::sqrt(k.vz * k.vz + 1040 * S * std::max(0.f, k.z))) / (520 * S); k.r0 = k.rot = 0; k.r1 = 1.5f;
     }
     // Uno sciatore passa davanti alla stazione a valle: sale? Chi scende dalla pista puo' fare un altro giro.
@@ -542,7 +582,7 @@ struct World {
             if (l.surfId != k.floorId || l.retire || l.g < 1 || (ox - l.xb) * (k.x - l.xb) > 0 || ox == k.x) continue;
             int q = 0; for (auto& o : skiers) q += o.lift == l.id && o.st == Skier::QUEUE;
             if (q >= 5 || k.laps >= 3 || rng.f() > (k.dir == l.d ? 0.88f : 0.6f)) continue;
-            k.st = Skier::QUEUE; k.lift = l.id; k.dir = l.d; k.v = 0; return true;
+            k.st = Skier::QUEUE; k.lift = l.id; k.tow = l.tow; k.dir = l.d; k.v = 0; return true;
         }
         return false;
     }
@@ -560,7 +600,9 @@ struct World {
             k.st = Skier::SKI; k.z = 0; k.x = l->xt; k.lift = 0; k.laps++; k.v = 15 * S; k.amp = .4f;
             k.dir = rng.f() < 0.68f ? -l->d : l->d; return;
         }
-        k.x = l->xb + (l->xt - l->xb) * 2 * u; k.z = std::max(0.f, cable(*l, s, k.x) - 21 * S - ground(s, k.x, 4 * S));
+        k.x = l->xb + (l->xt - l->xb) * 2 * u;
+        if (l->tow) { k.z = 0; k.amp += (.05f - k.amp) * std::min(1.f, dt * 6); return; }
+        k.z = std::max(0.f, cable(*l, s, k.x) - 21 * S - ground(s, k.x, 4 * S));
     }
 
     // ---- montagne
@@ -929,7 +971,7 @@ struct Canvas {
         const Surf* s = nullptr; for (auto& p : w.surfs) if (p->id == l.surfId) s = p.get();
         if (!s || l.g <= 0) return;
         const float S = w.S; const int cl = std::max(0, (int)s->x - ox), cr = std::min(W, (int)s->x + s->w() - ox);
-        auto Yc = [&](float x) { return s->y - oy - w.cable(l, *s, x); }; auto Yg = [&](float x) { return s->y - oy - World::baseAt(*s, x); };
+        auto Yc = [&](float x) { return s->y - oy - w.cable(l, *s, x); }; auto Yg = [&](float x) { return s->y - oy - World::ground(*s, x, 5 * S); };   // superficie della neve
         const float x0 = std::min(l.xb, l.xt), x1 = std::max(l.xb, l.xt); const int N = std::max(4, (int)((x1 - x0) / (14 * S)));
         auto rope = [&](float up, float r, uint32_t c) { for (int i = 0; i < N; i++) { float a = x0 + (x1 - x0) * i / N, b = x0 + (x1 - x0) * (i + 1) / N; capsule(a - ox, Yc(a) - up, b - ox, Yc(b) - up, r, r, c, cl, cr); } };
         auto chair = [&](float x, float up, int d, float k) {
@@ -938,30 +980,40 @@ struct Canvas {
             capsule(X - d * 4.5f * S, sy + S, X + d * 6 * S, sy + S, 1.3f * S, 1.3f * S, col(196, 52, 52), cl, cr); capsule(X - d * 4.5f * S, sy + S, X - d * 5.5f * S, sy - 9 * S, 1.2f * S, 1.2f * S, col(196, 52, 52), cl, cr);
             quad(X - 2 * S, Y - 1.4f * S, X + 2 * S, Y + 1.4f * S, col(70, 78, 96), cl, cr);
         };
-        rope(5 * S, .45f * S, 0x4C566C);                                             // ramo di discesa, piu' lontano
-        if (l.g > .9f) for (int k = 0; k < l.chairs; k++) { float u = World::chairU(l, k); if (u >= .5f) chair(l.xt + (l.xb - l.xt) * 2 * (u - .5f), 5 * S, -l.d, .62f); }
+        auto bar = [&](float x, float up, int d, float k, bool rider) {            // skilift: fune con piattello
+            float X = x - ox, Y = Yc(x) - up; auto col = [&](int r, int g, int b) { return ((uint32_t)(r * k) << 16) | ((uint32_t)(g * k) << 8) | (uint32_t)(b * k); };
+            float bx = X - d * (rider ? 4.5f : 3) * S, by = rider ? Yg(x - d * 4.5f * S) - 14.5f * S : Y + 13 * S;
+            capsule(X, Y, bx, by, .55f * S, .55f * S, col(176, 186, 204), cl, cr); capsule(bx - d * .6f * S, by - 1.6f * S, bx - d * .6f * S, by + 1.8f * S, 1.1f * S, 1.1f * S, col(240, 180, 41), cl, cr);
+            quad(X - 1.6f * S, Y - 1.2f * S, X + 1.6f * S, Y + 1.2f * S, col(70, 78, 96), cl, cr);
+        };
+        auto ridden = [&](int k) { for (auto& q : w.skiers) if (q.st == Skier::RIDE && q.lift == l.id && q.chair == k) return true; return false; };
+        const float back = l.tow ? 3.5f * S : 5 * S;
+        rope(back, .45f * S, 0x4C566C);                                             // ramo di discesa, piu' lontano
+        if (l.g > .9f) for (int k = 0; k < l.chairs; k++) { float u = World::chairU(l, k); if (u < .5f) continue; float x = l.xt + (l.xb - l.xt) * 2 * (u - .5f); if (l.tow) bar(x, back, -l.d, .62f, false); else chair(x, back, -l.d, .62f); }
         for (int e = 0; e < 2; e++) {                                                // stazioni
-            float x = e ? l.xt : l.xb; const int o = e ? l.d : -l.d; float X = x - ox, g = Yg(x), t = Yc(x), hx = X + o * 21 * S, gh = Yg(x + o * 21 * S) + 6 * S, hh = 25 * S * l.g;
-            float gt = std::min(Yg(x + o * 6 * S), Yg(x + o * 36 * S));
-            quad(hx - 15 * S, gt - hh, hx + 15 * S, std::max(gh, gt + 26 * S), 0x6E3A33, cl, cr, s); quad(hx - 15 * S, gt - hh, hx - 12 * S, std::max(gh, gt + 26 * S), 0x54291F, cl, cr, s);
-            quad(hx - 8 * S, gt - hh * .72f, hx + 2 * S, gt - hh * .36f, 0xFFD98A, cl, cr); quad(hx - 3.6f * S, gt - hh * .72f, hx - 2.6f * S, gt - hh * .36f, 0x54291F, cl, cr);
-            capsule(hx - 18 * S, gt - hh, hx + 18 * S, gt - hh, 2.6f * S, 2.6f * S, 0xF2F6FD, cl, cr);
-            capsule(X, g - 2 * S, X, t - 3 * S, 2.2f * S, 1.7f * S, 0x59637A, cl, cr);
-            capsule(X - 6 * S, t - 2.5f * S, X + 6 * S, t - 2.5f * S, 3.2f * S, 3.2f * S, 0x2B313E, cl, cr); capsule(X - 5 * S, t - 2.5f * S, X + 5 * S, t - 2.5f * S, 1.2f * S, 1.2f * S, 0xF0B429, cl, cr);
+            float x = e ? l.xt : l.xb; const int o = e ? l.d : -l.d; const float z = l.tow ? .62f : 1.f, X = x - ox, g = Yg(x), t = Yc(x), hx = X + o * 21 * S * z, hh = (l.tow ? 19 : 25) * S * l.g;
+            const float gt = s->y - oy - w.hutGround(l, *s, e == 1) + S, bot = gt + 30 * S; const uint32_t wall = l.tow ? 0x2F5F6E : 0x6E3A33, edge = l.tow ? 0x21444F : 0x54291F;
+            quad(hx - 15 * S * z, gt - hh, hx + 15 * S * z, bot, wall, cl, cr, s); quad(hx - 15 * S * z, gt - hh, hx - 12 * S * z, bot, edge, cl, cr, s);
+            quad(hx - 8 * S * z, gt - hh * .74f, hx + 2 * S * z, gt - hh * .38f, 0xFFD98A, cl, cr); quad(hx - 3.6f * S * z, gt - hh * .74f, hx - 2.6f * S * z, gt - hh * .38f, edge, cl, cr);
+            quad(hx + 5.5f * S * z, gt - hh * .7f, hx + 11 * S * z, bot, edge, cl, cr, s);                              // porta
+            capsule(hx - 18 * S * z, gt - hh, hx + 18 * S * z, gt - hh, 2.6f * S * z, 2.6f * S * z, 0xF2F6FD, cl, cr);
+            capsule(X, g + 2 * S, X, t - 3 * S, 2.2f * S * z, 1.7f * S * z, 0x59637A, cl, cr);
+            capsule(X - 6 * S * z, t - 2.f * S, X + 6 * S * z, t - 2.f * S, 3.2f * S * z, 3.2f * S * z, 0x2B313E, cl, cr); capsule(X - 5 * S * z, t - 2.f * S, X + 5 * S * z, t - 2.f * S, 1.2f * S * z, 1.2f * S * z, 0xF0B429, cl, cr);
         }
         for (int i = 1; i <= l.towers; i++) {                                        // piloni
             float x = l.xb + (l.xt - l.xb) * i / (l.towers + 1), X = x - ox, t = Yc(x), g = Yg(x);
-            capsule(X, g - 2 * S, X, t - 6 * S, 2.3f * S, 1.4f * S, 0x59637A, cl, cr); capsule(X - .8f * S, g - 2 * S, X - .5f * S, t - 5 * S, .7f * S, .4f * S, 0x98A4BC, cl, cr);
-            capsule(X - 7 * S, t + 1.4f * S, X + 7 * S, t + 1.4f * S, 1.1f * S, 1.1f * S, 0x3B4354, cl, cr); capsule(X - 7 * S, t - 3.6f * S, X + 7 * S, t - 3.6f * S, .9f * S, .9f * S, 0x3B4354, cl, cr);
-            capsule(X - 2 * S, t - 7.5f * S, X + 2 * S, t - 7.5f * S, 1.5f * S, 1.5f * S, 0xF2F6FD, cl, cr);
+            const float z = l.tow ? .68f : 1.f;
+            capsule(X, g + 2 * S, X, t - 6 * S * z, 2.3f * S * z, 1.4f * S * z, 0x59637A, cl, cr); capsule(X - .8f * S * z, g + 2 * S, X - .5f * S * z, t - 5 * S * z, .7f * S * z, .4f * S * z, 0x98A4BC, cl, cr);
+            capsule(X - 7 * S * z, t + 1.4f * S, X + 7 * S * z, t + 1.4f * S, 1.1f * S * z, 1.1f * S * z, 0x3B4354, cl, cr); capsule(X - 7 * S * z, t - back + 1.4f * S, X + 7 * S * z, t - back + 1.4f * S, .9f * S * z, .9f * S * z, 0x3B4354, cl, cr);
+            capsule(X - 2 * S * z, t - 7.5f * S * z, X + 2 * S * z, t - 7.5f * S * z, 1.5f * S * z, 1.5f * S * z, 0xF2F6FD, cl, cr);
         }
         rope(0, .6f * S, 0x20262F);
-        if (l.g > .9f) for (int k = 0; k < l.chairs; k++) { float u = World::chairU(l, k); if (u < .5f) chair(l.xb + (l.xt - l.xb) * 2 * u, 0, l.d, 1); }
-        for (int seat = 1; seat >= 0; seat--) for (auto& k : w.skiers) if (k.st == Skier::RIDE && k.lift == l.id && k.seat == seat) {
+        if (l.g > .9f) for (int k = 0; k < l.chairs; k++) { float u = World::chairU(l, k); if (u >= .5f) continue; float x = l.xb + (l.xt - l.xb) * 2 * u; if (l.tow) bar(x, 0, l.d, 1, ridden(k)); else chair(x, 0, l.d, 1); }
+        if (!l.tow) for (int seat = 1; seat >= 0; seat--) for (auto& k : w.skiers) if (k.st == Skier::RIDE && k.lift == l.id && k.seat == seat) {
             float u = World::chairU(l, k.chair); if (u >= .5f) continue; float x = l.xb + (l.xt - l.xb) * 2 * u; drawRider(k, w, x - ox - l.d * seat * 3 * S, Yc(x) + (20 - seat * 1.5f) * S, cl, cr); }
         // aree da ripristinare: a strisce, per non ridisegnare tutto il pendio
         for (float a = x0 - 44 * S; a < x1 + 44 * S; a += 40 * S) {
-            float b = a + 40 * S, t = 1e9f, u = -1e9f; for (int i = 0; i <= 4; i++) { float x = a + (b - a) * i / 4; t = std::min({ t, Yc(x), Yg(x) - 34 * S }); u = std::max({ u, Yc(x) + 36 * S, Yg(x) + 20 * S }); }
+            float b = a + 40 * S, t = 1e9f, u = -1e9f; for (int i = 0; i <= 4; i++) { float x = a + (b - a) * i / 4; t = std::min({ t, Yc(x), Yg(x) - 46 * S }); u = std::max({ u, Yc(x) + 36 * S, Yg(x) + 34 * S }); }
             IRect q{ (int)a - ox - 1, (int)(t - 16 * S), (int)b - ox + 2, (int)u + 2 }; if (clip(q)) dirty.push_back(q);
         }
     }
@@ -972,7 +1024,7 @@ struct Canvas {
             if (m) for (auto& l : w.lifts) drawLift(l, w);
             for (auto& c : w.cats) if (isM(c.floorId) == (m == 1)) drawCat(c, w);
             for (auto& s : w.surfs) if (s->mount == (m == 1)) drawSurf(*s, w.S);
-            for (auto& k : w.skiers) if (k.st != Skier::RIDE && isM(k.floorId) == (m == 1)) drawSkier(k, w);
+            for (auto& k : w.skiers) if ((k.st != Skier::RIDE || k.tow) && isM(k.floorId) == (m == 1)) drawSkier(k, w);
         }
         for (auto& f : w.fl) drawFlake(f, w.S);
     }

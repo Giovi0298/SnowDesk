@@ -8,7 +8,7 @@ AVVIO
 
 USO
 Clic sul fiocco vicino all'orologio (a volte e' sotto la freccetta ^): si apre la finestra
-delle impostazioni, con neve, montagne, seggiovie, sciatori, gatto, sfondo e avvio con
+delle impostazioni, con neve, montagne, seggiovie, skilift, sciatori, gatto, sfondo e avvio con
 Windows. Clic destro sul fiocco: menu rapido con Esci.
 Le voci grigie dipendono da altre: accanto c'e' scritto che cosa serve.
 

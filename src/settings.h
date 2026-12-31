@@ -106,9 +106,10 @@ static void build() {
     tog(1, tr(L"Montagne sotto le icone", L"Mountains below the icons"), tr(L"Cambiano forma quando sposti le icone", L"They reshape as you move icons"), &cfg.mount);
     sli(1, tr(L"Altezza", L"Height"), tr(L"Non coprono mai le icone", L"They never cover the icons"), &cfg.height, 50, 140, 5, pct, nMount, 1);
     tog(1, tr(L"Seggiovie", L"Chairlifts"), tr(L"Sui pendii pi\u00f9 lunghi, portano su gli sciatori", L"On the longest slopes, carrying skiers up"), &cfg.lift, nMount, 1);
+    tog(1, tr(L"Skilift", L"Drag lifts"), tr(L"Solo sulle salite corte, trainano gli sciatori", L"Only on short climbs, towing skiers up"), &cfg.tow, nMount, 1);
     tog(2, tr(L"Sciatori di fondo", L"Cross-country skiers"), tr(L"Da soli o in gruppo", L"Alone or in groups"), &cfg.ski);
     tog(2, tr(L"Sulla base", L"Along the bottom"), tr(L"Sopra la barra delle applicazioni", L"Above the taskbar"), &cfg.skiFloor, nSki, 1);
-    tog(2, tr(L"Sulle montagne", L"On the mountains"), tr(L"Seguono i pendii e usano le seggiovie", L"They follow slopes and use chairlifts"), &cfg.skiMount, nSkiM, 1);
+    tog(2, tr(L"Sulle montagne", L"On the mountains"), tr(L"Seguono i pendii e usano gli impianti", L"They follow slopes and use the lifts"), &cfg.skiMount, nSkiM, 1);
     seg(2, tr(L"Quanti", L"How many"), L"", &cfg.skiAmount, { tr(L"Pochi", L"Few"), tr(L"Normali", L"Normal"), tr(L"Tanti", L"Many") }, nSki, 1);
     tog(2, tr(L"Cadono se li colpisci", L"Fall when hit"), tr(L"Colpiscili col mouse in movimento", L"Hit them with the moving mouse"), &cfg.skiFall, nSki, 1);
     tog(3, tr(L"Gatto delle nevi", L"Snowcat"), tr(L"Spiana la neve e ne abbassa il livello", L"Grooms the snow and lowers its level"), &cfg.cat);

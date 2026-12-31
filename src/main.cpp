@@ -230,7 +230,7 @@ static void setAutorun(bool on) {
 // ---------------------------------------------------------------- parametri (tutti interi, salvati nel registro)
 struct Cfg {
     int snow = 100, wind = 100, iconSnow = 1, hold = 100, mouse = 1;
-    int mount = 1, height = 100, lift = 1;
+    int mount = 1, height = 100, lift = 1, tow = 1;
     int ski = 1, skiFloor = 1, skiMount = 1, skiAmount = 1, skiFall = 1;
     int cat = 1, catFloor = 1, catMount = 1, catMode = 0, hi = 25, lo = 10, every = 60;     // catMode: 0 neve alta, 1 a intervalli, 2 solo a comando
     int own = 0;
@@ -239,7 +239,7 @@ static Cfg cfg;
 struct CfgKey { const wchar_t* name; int Cfg::* v; int mn, mx; };
 static const CfgKey cfgKeys[] = {
     { L"Neve", &Cfg::snow, 0, 300 }, { L"Vento", &Cfg::wind, 0, 300 }, { L"NeveIcone", &Cfg::iconSnow, 0, 1 }, { L"Tenuta", &Cfg::hold, 40, 300 }, { L"NeveMouse", &Cfg::mouse, 0, 1 },
-    { L"Montagne", &Cfg::mount, 0, 1 }, { L"AltezzaMontagne", &Cfg::height, 50, 140 }, { L"Seggiovie", &Cfg::lift, 0, 1 },
+    { L"Montagne", &Cfg::mount, 0, 1 }, { L"AltezzaMontagne", &Cfg::height, 50, 140 }, { L"Seggiovie", &Cfg::lift, 0, 1 }, { L"Skilift", &Cfg::tow, 0, 1 },
     { L"Sciatori", &Cfg::ski, 0, 1 }, { L"SciatoriBase", &Cfg::skiFloor, 0, 1 }, { L"SciatoriMonti", &Cfg::skiMount, 0, 1 }, { L"SciatoriQuanti", &Cfg::skiAmount, 0, 2 }, { L"SciatoriCadono", &Cfg::skiFall, 0, 1 },
     { L"Gatti", &Cfg::cat, 0, 1 }, { L"GattoBase", &Cfg::catFloor, 0, 1 }, { L"GattoMonti", &Cfg::catMount, 0, 1 }, { L"GattoQuando", &Cfg::catMode, 0, 2 },
     { L"SogliaAlta", &Cfg::hi, 8, 80 }, { L"SogliaBassa", &Cfg::lo, 2, 60 }, { L"GattoOgni", &Cfg::every, 10, 600 }, { L"SfondoPersonale", &Cfg::own, 0, 1 } };
@@ -263,11 +263,11 @@ static void applyCfg() {
     W.iconSnow = cfg.iconSnow;
     W.mountK = cfg.height / 100.f; W.skiOn = cfg.ski; W.skiFloor = cfg.skiFloor; W.skiMount = cfg.skiMount; W.skiAmount = cfg.skiAmount; W.skiFall = cfg.skiFall;
     W.catOn = cfg.cat; W.catFloor = cfg.catFloor; W.catMount = cfg.catMount; W.catAuto = cfg.catMode == 0; W.catEvery = cfg.catMode == 1 ? (float)cfg.every : 0.f;
-    W.catHi = (float)cfg.hi; W.catLo = (float)cfg.lo; W.liftOn = cfg.lift;
+    W.catHi = (float)cfg.hi; W.catLo = (float)cfg.lo; W.liftOn = cfg.lift; W.towOn = cfg.tow;
     if (!first) {
         if (old.mount != cfg.mount) setMounts(cfg.mount);
         if (old.height != cfg.height) planNow = true;
-        if (old.lift != cfg.lift) for (auto& p : W.surfs) if (p->mount) W.planLifts(*p);
+        if (old.lift != cfg.lift || old.tow != cfg.tow) for (auto& p : W.surfs) if (p->mount) W.planLifts(*p);
         if (old.own != cfg.own) relayout(0);
         if (old.ski != cfg.ski || old.skiFloor != cfg.skiFloor || old.skiMount != cfg.skiMount || old.skiAmount != cfg.skiAmount) W.skiWait = std::min(W.skiWait, 1.5f);
     }
