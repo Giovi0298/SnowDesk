@@ -15,4 +15,4 @@ cat > fuori.sh <<'S'
 kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen --socket wayland-prova > ~/kwin.log 2>&1 & K=$!
 sleep 6; kill -0 $K || echo "kwin uscito"; ls $XDG_RUNTIME_DIR; export WAYLAND_DISPLAY=wayland-prova QT_QPA_PLATFORM=wayland; dbus-update-activation-environment --all 2>/dev/null; ./dentro.sh; kill $K
 S
-timeout 220 dbus-run-session -- bash fuori.sh 2>&1 | tail -40; echo "--- kwin"; tail -15 kwin.log; echo "--- plasmashell"; grep -iE "snowdesk|engine|Covered|main.qml|error" /tmp/shots/ps.log | head -40; ls -la /tmp/shots
+timeout -k 3 200 dbus-run-session -- bash fuori.sh > fuori.log 2>&1 < /dev/null; tail -40 fuori.log; echo "--- kwin"; tail -15 kwin.log; echo "--- plasmashell"; grep -iE "snowdesk|engine|Covered|main.qml|error" /tmp/shots/ps.log | head -40; ls -la /tmp/shots

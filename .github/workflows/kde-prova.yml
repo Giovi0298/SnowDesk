@@ -11,6 +11,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: kde, path: dist/SnowDesk-KDE.tar.gz }
   prova:
+    timeout-minutes: 9
     needs: compila
     runs-on: ubuntu-latest
     container: archlinux:latest
@@ -19,7 +20,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: kde }
       - run: pacman -Syu --noconfirm --needed plasma-desktop kwin dolphin breeze-icons ttf-dejavu qt6-tools python-pillow sudo mesa konsole > /tmp/pac.txt 2>&1 || (tail -30 /tmp/pac.txt; exit 1); pacman -Q plasma-desktop plasma-workspace qt6-base
-      - run: setcap -r /usr/bin/kwin_wayland; useradd -m prova && chmod 755 "$GITHUB_WORKSPACE" && cp SnowDesk-KDE.tar.gz test/kde.sh /home/prova/ && mkdir -p /tmp/shots && chmod 777 /tmp/shots && sudo -u prova bash /home/prova/kde.sh
+      - run: setcap -r /usr/bin/kwin_wayland; useradd -m prova && chmod 755 "$GITHUB_WORKSPACE" && cp SnowDesk-KDE.tar.gz test/kde.sh /home/prova/ && mkdir -p /tmp/shots && chmod 777 /tmp/shots && (timeout -k 5 240 sudo -u prova bash /home/prova/kde.sh > /tmp/out.txt 2>&1 < /dev/null || true); pkill -KILL -u prova; sleep 1; cat /tmp/out.txt
       - if: always()
         run: |
           python - <<'P'
