@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0
+
+**IT**
+- **SnowDesk per KDE Plasma 6** (Linux, x86_64): sfondo con neve che si posa da sola sulle icone del desktop e segue quelle trascinate, montagne, impianti, sciatori e gatti. Si ferma quando una finestra copre lo schermo.
+- Altri ambienti desktop sono in programma, senza una data.
+
+**EN**
+- **SnowDesk for KDE Plasma 6** (Linux, x86_64): wallpaper with snow that settles on desktop icons by itself and follows the ones you drag, mountains, lifts, skiers and snowcats. It stops when a window covers the screen.
+- Other desktop environments are planned, with no date yet.
+
 ## 1.4.0
 
 **IT**

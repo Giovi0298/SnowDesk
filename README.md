@@ -18,6 +18,28 @@
 
 [Tutte le versioni / All releases](https://github.com/Giovi0298/SnowDesk/releases)
 
+## 📷 Foto e video / Photos and videos
+
+| Montagne modellate dalle icone / Mountains shaped by icons | Seggiovia e gatto delle nevi / Chairlift and snowcat |
+|---|---|
+| ![Desktop](docs/desktop.jpg) | ![Seggiovia / Chairlift](docs/chairlift.jpg) |
+
+| KDE Plasma 6 | Android |
+|---|---|
+| ![KDE Plasma](docs/kde.jpg) | <img src="docs/android.jpg" width="220" alt="Android"> |
+
+**Impostazioni / Settings**
+
+![Impostazioni / Settings](docs/settings.png)
+
+**Sciatori colpiti dal mouse / Skiers hit by the mouse**
+
+![Sciatori / Skiers](docs/skiers.gif)
+
+**Video:** [▶️ montagne, seggiovie e icona spostata / mountains, chairlifts and a moved icon](docs/mountains.mp4) · [▶️ cadute e pendenze / tumbles and slopes](docs/skiers.mp4)
+
+*Immagini generate dal motore di SnowDesk; i quadrati colorati sono icone di esempio. / Rendered by the SnowDesk engine; the coloured squares are sample icons.*
+
 ---
 
 ## Italiano
@@ -45,6 +67,16 @@ Per regolare tutto, clic sul fiocco di neve vicino all'orologio: si apre la fine
 3. Per la neve sulle icone, attiva **Neve sulle icone** e segna le caselle occupate: Android non dice alle app dove sono le icone.
 
 Scorri il dito per spostare la neve, tocca gli sciatori per farli cadere, doppio tocco per il gatto. L'app non chiede alcun permesso.
+
+### Linux: KDE Plasma 6
+
+1. Estrai `SnowDesk-KDE.tar.gz` ed esegui `./install.sh` nella cartella (non servono permessi di amministratore).
+2. Clic destro sul desktop → **Desktop e sfondo** → **Tipo di sfondo: SnowDesk**. Le impostazioni sono lì sotto.
+3. Il gatto parte dal menu del clic destro sul desktop.
+
+La neve si posa sulle icone, che devono essere visibili sul desktop (disposizione **Vista delle cartelle**), e segue quelle che trascini. Con altri processori, o se il plugin non si carica, si può compilare con `kde/build.sh`. Per aggiornare: `./install.sh`, poi `systemctl --user restart plasma-plasmashell`.
+
+**Altri ambienti desktop:** l'intenzione è coprire anche GNOME, XFCE, Cinnamon e altri, ma non si sa quando saranno effettivamente pronti. Ognuno gestisce sfondo e icone a modo suo e va fatto a parte.
 
 ### Proposte
 
@@ -82,6 +114,16 @@ To adjust everything, click the snowflake near the clock to open the settings wi
 
 Swipe to move the snow, tap skiers to knock them over, double-tap for the snowcat. The app asks for no permissions.
 
+### Linux: KDE Plasma 6
+
+1. Extract `SnowDesk-KDE.tar.gz` and run `./install.sh` in the folder (no admin rights needed).
+2. Right-click the desktop → **Desktop and Wallpaper** → **Wallpaper type: SnowDesk**. The settings are right below.
+3. Send out the snowcat from the desktop's right-click menu.
+
+Snow settles on your icons, which must be shown on the desktop (**Folder View** layout), and follows the ones you drag. On other processors, or if the plugin does not load, build it with `kde/build.sh`. To update: `./install.sh`, then `systemctl --user restart plasma-plasmashell`.
+
+**Other desktop environments:** the plan is to cover GNOME, XFCE, Cinnamon and others too, but there is no telling when they will actually be ready. Each one handles wallpaper and icons in its own way and needs separate work.
+
 ### Suggestions
 
 In the settings, **Suggest an idea** opens a pre-filled GitHub form in your browser: you check it and send it with your own account. The program contains no keys or passwords, and suggestions cannot touch the code: they are messages for the author to read and consider.
@@ -108,6 +150,7 @@ build.bat         # Windows
 | `src/main.cpp` | desktop di Windows e icone / Windows desktop and icons |
 | `src/host.h` | parte comune ad Android e KDE / shared by Android and KDE |
 | `android/` | app Android / Android app |
+| `kde/` | sfondo per KDE Plasma 6 / KDE Plasma 6 wallpaper |
 | `src/settings.h` | finestra delle impostazioni e proposte / settings window and suggestions |
 
 Ogni nuovo numero in `VERSION` pubblica una release in automatico. / Each new number in `VERSION` publishes a release automatically.
