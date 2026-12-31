@@ -7,3 +7,10 @@ dist/
 zig-cache/
 log.txt
 !docs/*.mp4
+.gradle/
+.cxx/
+build/
+local.properties
+*.apk
+*.keystore
+*.jks

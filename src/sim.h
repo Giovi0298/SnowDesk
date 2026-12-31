@@ -1061,7 +1061,7 @@ inline void renderScene(uint32_t* buf, int stride, IRect m, float S, uint32_t se
         for (int j = 0; j < z; j++) for (int q = 0; q < z; q++) { uint32_t& p = buf[(size_t)(m.t + y + j) * stride + m.l + x + q]; p = Canvas::blend(p, 225, 232, 255, a); }
     }
     for (int L = 0; L < 2; L++) { // montagne con creste innevate
-        float freq = (L ? 5.2f : 3.4f) / w, baseY = h * (L ? 0.68f : 0.58f), amp = h * (L ? 0.24f : 0.32f);
+        float freq = (L ? 5.2f : 3.4f) / std::max((float)w, h * 1.25f), baseY = h * (L ? 0.68f : 0.58f), amp = h * (L ? 0.24f : 0.32f);
         float r = L ? 54 : 84, g = L ? 72 : 103, b = L ? 112 : 148;
         for (int x = 0; x < w; x++) {
             float n = fbm(x * freq, seed + 20 + L * 7, 7), top = baseY - (n - 0.45f) * amp * 1.6f;

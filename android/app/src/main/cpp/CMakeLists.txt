@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.18)
+project(snowdesk CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_library(snowdesk SHARED jni.cpp)
+target_include_directories(snowdesk PRIVATE ${CMAKE_SOURCE_DIR}/../../../../../src)
+target_compile_options(snowdesk PRIVATE -O3 -ffast-math -fvisibility=hidden)
+target_link_options(snowdesk PRIVATE -Wl,-z,max-page-size=16384 -Wl,--gc-sections)
+target_link_libraries(snowdesk android)
