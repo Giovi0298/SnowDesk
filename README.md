@@ -7,29 +7,16 @@
 > 🤖 **Wallpaper vibecoded** – ideato da una persona e scritto interamente dall'IA (Claude), conversando.
 > **Vibecoded wallpaper** – designed by a human and written entirely by AI (Claude), through conversation.
 
-### [⬇️ Download SnowDesk.zip](https://github.com/Giovi0298/SnowDesk/releases/latest/download/SnowDesk.zip)
+## ⬇️ Download
 
-### [⬇️ Download SnowDesk.apk (Android)](https://github.com/Giovi0298/SnowDesk/releases/latest/download/SnowDesk.apk)
+| | | Requisiti / Requirements |
+|---|---|---|
+| **Windows** | [SnowDesk.zip](https://github.com/Giovi0298/SnowDesk/releases/latest/download/SnowDesk.zip) | Windows 10/11, 64 bit |
+| **Android** | [SnowDesk.apk](https://github.com/Giovi0298/SnowDesk/releases/latest/download/SnowDesk.apk) | Android 8.0+ |
+| **Linux – KDE Plasma** | [SnowDesk-KDE.tar.gz](https://github.com/Giovi0298/SnowDesk/releases/latest/download/SnowDesk-KDE.tar.gz) | Plasma 6, x86_64 |
+| **Linux – altri desktop / other desktops** | *in programma, senza una data / planned, no date yet* | GNOME, XFCE, Cinnamon… |
 
-Windows 10/11 a 64 bit · Android 8.0+ · [tutte le versioni / all releases](https://github.com/Giovi0298/SnowDesk/releases)
-
-## 📷 Foto e video / Photos and videos
-
-| Montagne modellate dalle icone / Mountains shaped by icons | Seggiovia e gatto delle nevi / Chairlift and snowcat |
-|---|---|
-| ![Desktop](docs/desktop.jpg) | ![Seggiovia / Chairlift](docs/chairlift.jpg) |
-
-**Impostazioni / Settings**
-
-![Impostazioni / Settings](docs/settings.png)
-
-**Sciatori colpiti dal mouse / Skiers hit by the mouse**
-
-![Sciatori / Skiers](docs/skiers.gif)
-
-**Video:** [▶️ montagne, seggiovie e icona spostata / mountains, chairlifts and a moved icon](docs/mountains.mp4) · [▶️ cadute e pendenze / tumbles and slopes](docs/skiers.mp4)
-
-*Immagini generate dal motore di SnowDesk; i quadrati colorati sono icone di esempio. / Rendered by the SnowDesk engine; the coloured squares are sample icons.*
+[Tutte le versioni / All releases](https://github.com/Giovi0298/SnowDesk/releases)
 
 ---
 
