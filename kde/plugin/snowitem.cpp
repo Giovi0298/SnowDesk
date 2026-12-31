@@ -33,7 +33,7 @@ class SnowItem : public QQuickItem {
     QVariantList m_params; bool m_running = true; int m_fps = 30, m_seed = 7, m_raise = 0; QUrl m_image; QString m_status;
     std::thread m_thread; std::mutex m_mx; std::condition_variable m_cv; std::vector<Job> m_jobs; QImage m_front; bool m_quit = false, m_go = false; int m_ms = 33;
     QTimer m_poll, m_resize; QElapsedTimer m_clock; QPointer<QQuickWindow> m_win; QHash<QString, Seen> m_seen; QPointer<QQuickItem> m_area;
-    double m_scale = 1; int m_floor = -1; QSize m_size; QPointF m_last, m_press, m_vel; qint64 m_lastT = 0; bool m_havePos = false, m_drag = false; QString m_pressIcon; QList<QPair<QString, QRectF>> m_rects;
+    double m_scale = 1; int m_floor = -1; QSize m_size; QPointF m_last, m_press, m_vel; qint64 m_lastT = 0; bool m_havePos = false, m_drag = false; QString m_pressIcon; QSet<QString> m_selected; QList<QPair<QString, QRectF>> m_rects;
 
 public:
     SnowItem() {
@@ -130,12 +130,13 @@ private:
     void scan() {
         if (!window() || m_size.isEmpty()) return;
         if (QQuickItem* a = area()) { const QRectF r = a->property("availableScreenRect").toRectF(); if (r.height() > height() * .5) { const int fl = qRound((std::min(height(), r.y() + r.height()) - height() * m_raise / 1000.0) * m_scale); if (fl != m_floor && !m_resize.isActive()) m_resize.start(); } }
-        QList<QQuickItem*> all; collect(window()->contentItem(), all, 0); QHash<QString, int> twins; struct P { std::string key; float x, y; std::vector<float> base; }; auto list = std::make_shared<std::vector<P>>(); m_rects.clear();
+        QList<QQuickItem*> all; collect(window()->contentItem(), all, 0); QHash<QString, int> twins; struct P { std::string key; float x, y; std::vector<float> base; }; auto list = std::make_shared<std::vector<P>>(); m_rects.clear(); if (!m_drag) m_selected.clear();
         for (QQuickItem* d : all) {
             auto* icon = qvariant_cast<QQuickItem*>(d->property("iconArea")); if (!icon || icon->width() < 8) continue;
             const double side = std::max(icon->width(), icon->height()); const QPointF c = icon->mapToItem(this, QPointF(icon->width() / 2, icon->height() / 2)); const int size = qRound(side * m_scale);
             if (c.x() < 0 || c.y() < 0 || c.x() > width() || c.y() > height()) continue;
             QString name = title(d); name += QLatin1Char('#') + QString::number(twins[name]++); const QString look = QString::number(size); m_rects.append({ name, d->mapRectToItem(this, QRectF(0, 0, d->width(), d->height())) });
+            if (!m_drag && d->property("selected").toBool()) m_selected.insert(name);
             Seen& s = m_seen[name]; if (s.look != look && !s.pending) shape(name, icon, size, look);
             std::vector<float> base = (int)s.base.size() == size ? s.base : iconShape(size, 2);
             list->push_back({ name.toStdString(), float((c.x() - side / 2) * m_scale), float((c.y() - side / 2) * m_scale), std::move(base) });
@@ -159,7 +160,10 @@ private:
         const QPointF p = mapFromScene(scene); const qint64 t = m_clock.elapsed(); const float dt = std::max<qint64>(4, t - m_lastT) / 1000.f; const float S = float(m_scale);
         if (m_havePos) { const double a = 1 - std::exp(-dt / .05); m_vel += ((p - m_last) / dt - m_vel) * a; }
         if (drag) {
-            if (!m_drag) { m_drag = true; if (debug()) qWarning("SNOWDESK trascino %s", qPrintable(m_pressIcon)); m_vel = {}; QList<QQuickItem*> all; if (window()) collect(window()->contentItem(), all, 0); QHash<QString, int> tw; for (auto* d : all) { QString n = title(d); n += QLatin1Char('#') + QString::number(tw[n]++); if (d->property("selected").toBool() || n == m_pressIcon) post([k = n.toStdString()](Host& h) { h.beginDrag(k); }); } }
+            if (!m_drag) { m_drag = true; if (debug()) qWarning("SNOWDESK trascino %s", qPrintable(m_pressIcon)); m_vel = {};
+                // Plasma nasconde le icone un attimo prima di cominciare: vale la selezione dell'ultima lettura
+                QSet<QString> keys = m_selected.contains(m_pressIcon) ? m_selected : QSet<QString>{}; keys.insert(m_pressIcon);
+                for (const QString& n : keys) post([k = n.toStdString()](Host& h) { h.beginDrag(k); }); }
             const QPointF d = p - mapFromScene(m_press); const float dx = d.x() * S, dy = d.y() * S, vx = m_vel.x() * S, vy = m_vel.y() * S; post([=](Host& h) { h.dragTo(dx, dy, vx, vy); });
         } else if (m_havePos && dt < .4f) { const float x0 = m_last.x() * S, y0 = m_last.y() * S, x1 = p.x() * S, y1 = p.y() * S; post([=](Host& h) { h.W.brush(x0, y0, x1, y1, dt); }); }
         m_last = p; m_lastT = t; m_havePos = true;
