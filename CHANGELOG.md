@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0
+
+**IT**
+- **SnowDesk per Android** (8.0 o successivo): sfondo animato con neve, montagne, impianti, sciatori e gatti. Il dito fa quello che fa il mouse; doppio tocco per il gatto.
+- Android non dice alle app dove sono le icone: si segnano su una griglia nelle impostazioni, allineabile con uno screenshot. La neve ci si posa sopra e le montagne restano sotto.
+- L'app non chiede alcun permesso, nemmeno internet, e si ferma quando lo sfondo non si vede.
+
+**EN**
+- **SnowDesk for Android** (8.0 or later): live wallpaper with snow, mountains, lifts, skiers and snowcats. Your finger does what the mouse does; double-tap for the snowcat.
+- Android does not tell apps where icons are: mark them on a grid in the settings, which you can line up with a screenshot. Snow settles on them and mountains stay below.
+- The app asks for no permissions, not even internet, and stops when the wallpaper is not visible.
+
 ## 1.3.0
 
 **IT**

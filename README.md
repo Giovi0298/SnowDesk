@@ -9,7 +9,9 @@
 
 ### [⬇️ Download SnowDesk.zip](https://github.com/Giovi0298/SnowDesk/releases/latest/download/SnowDesk.zip)
 
-Windows 10/11 · 64 bit · [tutte le versioni / all releases](https://github.com/Giovi0298/SnowDesk/releases)
+### [⬇️ Download SnowDesk.apk (Android)](https://github.com/Giovi0298/SnowDesk/releases/latest/download/SnowDesk.apk)
+
+Windows 10/11 a 64 bit · Android 8.0+ · [tutte le versioni / all releases](https://github.com/Giovi0298/SnowDesk/releases)
 
 ## 📷 Foto e video / Photos and videos
 
@@ -49,6 +51,14 @@ Sfondo animato per Windows: la neve si posa sulle icone, con sciatori, gatti del
 
 Per regolare tutto, clic sul fiocco di neve vicino all'orologio: si apre la finestra delle impostazioni. `SnowDesk.exe /gatto` fa partire il gatto anche da un collegamento.
 
+### Android
+
+1. Scarica `SnowDesk.apk` dal telefono e aprilo. Android chiede di consentire l'installazione dal browser: serve perché l'app non viene dal Play Store.
+2. Apri SnowDesk e tocca **Imposta come sfondo**.
+3. Per la neve sulle icone, attiva **Neve sulle icone** e segna le caselle occupate: Android non dice alle app dove sono le icone.
+
+Scorri il dito per spostare la neve, tocca gli sciatori per farli cadere, doppio tocco per il gatto. L'app non chiede alcun permesso.
+
 ### Proposte
 
 Dalle impostazioni, **Proponi un'idea** apre nel browser un modulo di GitHub già compilato: lo rileggi e lo invii tu, con il tuo account. Il programma non contiene chiavi né password e le proposte non toccano il codice: sono messaggi che l'autore legge e valuta.
@@ -77,6 +87,14 @@ Live snow wallpaper for Windows: snow piles up on your desktop icons, with skier
 
 To adjust everything, click the snowflake near the clock to open the settings window. It is in Italian on Italian Windows and in English everywhere else. `SnowDesk.exe /gatto` sends out the snowcat from a shortcut.
 
+### Android
+
+1. Download `SnowDesk.apk` on your phone and open it. Android asks you to allow installs from the browser, because the app does not come from the Play Store.
+2. Open SnowDesk and tap **Set as wallpaper**.
+3. For snow on icons, turn on **Snow on icons** and mark the occupied cells: Android does not tell apps where icons are.
+
+Swipe to move the snow, tap skiers to knock them over, double-tap for the snowcat. The app asks for no permissions.
+
 ### Suggestions
 
 In the settings, **Suggest an idea** opens a pre-filled GitHub form in your browser: you check it and send it with your own account. The program contains no keys or passwords, and suggestions cannot touch the code: they are messages for the author to read and consider.
@@ -101,6 +119,8 @@ build.bat         # Windows
 | `src/sim.h` | simulazione e disegno, indipendenti da Windows / simulation and drawing, platform-independent |
 | `src/gatto.h` | disegno del gatto delle nevi / snowcat artwork |
 | `src/main.cpp` | desktop di Windows e icone / Windows desktop and icons |
+| `src/host.h` | parte comune ad Android e KDE / shared by Android and KDE |
+| `android/` | app Android / Android app |
 | `src/settings.h` | finestra delle impostazioni e proposte / settings window and suggestions |
 
 Ogni nuovo numero in `VERSION` pubblica una release in automatico. / Each new number in `VERSION` publishes a release automatically.

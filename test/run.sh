@@ -2,7 +2,7 @@
 # Prove del motore, senza Windows / engine tests, no Windows needed.
 set -e
 cd "$(dirname "$0")"; T=$(mktemp -d)
-for t in cade monti seggiovia skilift parametri; do
+for t in cade monti seggiovia skilift parametri host; do
   ${CXX:-g++} -O2 -std=c++17 $t.cpp -o "$T/$t"
   "$T/$t" 2> "$T/$t.txt" > /dev/null || { cat "$T/$t.txt"; echo "FALLITA: $t"; exit 1; }
   cat "$T/$t.txt"
