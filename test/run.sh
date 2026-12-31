@@ -2,11 +2,12 @@
 # Prove del motore, senza Windows / engine tests, no Windows needed.
 set -e
 cd "$(dirname "$0")"; T=$(mktemp -d)
-for t in cade monti; do
+for t in cade monti seggiovia parametri; do
   ${CXX:-g++} -O2 -std=c++17 $t.cpp -o "$T/$t"
   "$T/$t" 2> "$T/$t.txt" > /dev/null; cat "$T/$t.txt"
   grep -q "residui: nessuno" "$T/$t.txt"
 done
 grep -q "cadute 3 rialzati 3" "$T/cade.txt"
 grep -q "colonne di montagna sopra le icone: 0," "$T/monti.txt"
+if grep -h ERRORE "$T"/*.txt; then exit 1; fi
 echo OK

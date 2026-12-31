@@ -1,0 +1,17 @@
+name: "💡 Idea / Suggestion"
+description: Proponi una miglioria per SnowDesk / Suggest an improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "Questa proposta sarà pubblica: non scrivere dati personali. / This will be public: please leave out personal details."
+  - type: textarea
+    id: descrizione
+    attributes:
+      label: Descrizione / Description
+    validations:
+      required: true
+  - type: input
+    id: versione
+    attributes:
+      label: Versione di SnowDesk / SnowDesk version

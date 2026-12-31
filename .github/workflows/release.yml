@@ -6,8 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Sola lettura per impostazione: scrive solo il lavoro che pubblica, e solo da main.
+# Read-only by default: only the release job can write, and only from main.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -31,9 +33,28 @@ jobs:
           for f in LEGGIMI.txt README.txt; do sed 's/$/\r/' "packaging/$f" > "dist/SnowDesk/$f"; done
           cd dist && zip -qr SnowDesk.zip SnowDesk && sha256sum SnowDesk.exe SnowDesk.zip | tee SHA256SUMS.txt
 
-      # Una nuova release per ogni nuovo numero in VERSION / one release per new VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnowDesk
+          path: |
+            dist/SnowDesk.zip
+            dist/SnowDesk.exe
+            dist/SHA256SUMS.txt
+
+  # Una nuova release per ogni nuovo numero in VERSION / one release per new VERSION
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SnowDesk
+          path: dist
       - name: Release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

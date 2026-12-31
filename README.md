@@ -13,15 +13,19 @@ Windows 10/11 · 64 bit · [tutte le versioni / all releases](https://github.com
 
 ## 📷 Foto e video / Photos and videos
 
-| Montagne modellate dalle icone / Mountains shaped by icons | Gatto delle nevi e sciatori / Snowcat and skiers |
+| Montagne modellate dalle icone / Mountains shaped by icons | Seggiovia e gatto delle nevi / Chairlift and snowcat |
 |---|---|
-| ![Desktop](docs/desktop.jpg) | ![Gatto delle nevi / Snowcat](docs/snowcat.jpg) |
+| ![Desktop](docs/desktop.jpg) | ![Seggiovia / Chairlift](docs/chairlift.jpg) |
+
+**Impostazioni / Settings**
+
+![Impostazioni / Settings](docs/settings.png)
 
 **Sciatori colpiti dal mouse / Skiers hit by the mouse**
 
 ![Sciatori / Skiers](docs/skiers.gif)
 
-**Video:** [▶️ montagne, gatti e icona spostata / mountains, snowcats and a moved icon](docs/mountains.mp4) · [▶️ cadute e pendenze / tumbles and slopes](docs/skiers.mp4)
+**Video:** [▶️ montagne, seggiovie e icona spostata / mountains, chairlifts and a moved icon](docs/mountains.mp4) · [▶️ cadute e pendenze / tumbles and slopes](docs/skiers.mp4)
 
 *Immagini generate dal motore di SnowDesk; i quadrati colorati sono icone di esempio. / Rendered by the SnowDesk engine; the coloured squares are sample icons.*
 
@@ -33,6 +37,7 @@ Sfondo animato per Windows: la neve si posa sulle icone, con sciatori, gatti del
 
 - **Neve** – si accumula sulle icone, seguendone la forma, e in fondo allo schermo. Trascini un'icona piano e la neve resta; di scatto e cade. Il mouse la sposta e la lancia.
 - **Montagne** – si formano in base a dove sono le icone e cambiano quando le sposti.
+- **Seggiovie** – sui pendii più lunghi portano su gli sciatori, che poi scendono in pista.
 - **Gatti delle nevi** – partono quando la neve è alta e la riportano sotto la soglia. `Ctrl+Alt+G` per farli passare subito.
 - **Sciatori di fondo** – seguono le pendenze. Se li colpisci col mouse cadono, poi si rialzano.
 
@@ -42,11 +47,15 @@ Sfondo animato per Windows: la neve si posa sulle icone, con sciatori, gatti del
 2. Apri `SnowDesk.exe`. Non serve installare nulla.
 3. Se compare "PC protetto da Windows": **Ulteriori informazioni → Esegui comunque**. Il programma non ha una firma digitale.
 
-Tutte le opzioni sono nel menu del fiocco di neve vicino all'orologio. `SnowDesk.exe /gatto` fa partire il gatto anche da un collegamento.
+Per regolare tutto, clic sul fiocco di neve vicino all'orologio: si apre la finestra delle impostazioni. `SnowDesk.exe /gatto` fa partire il gatto anche da un collegamento.
+
+### Proposte
+
+Dalle impostazioni, **Proponi un'idea** apre nel browser un modulo di GitHub già compilato: lo rileggi e lo invii tu, con il tuo account. Il programma non contiene chiavi né password e le proposte non toccano il codice: sono messaggi che l'autore legge e valuta.
 
 ### Privacy
 
-Il programma non si collega a internet. Legge posizione, nome e immagine delle icone del desktop solo per posarci la neve, senza salvarli. Le preferenze restano in `HKCU\Software\SnowDesk`.
+Il programma non si collega a internet da solo: apre il browser soltanto quando premi un pulsante di GitHub. Legge posizione, nome e immagine delle icone del desktop solo per posarci la neve, senza salvarli. Le preferenze restano in `HKCU\Software\SnowDesk`.
 
 ---
 
@@ -56,6 +65,7 @@ Live snow wallpaper for Windows: snow piles up on your desktop icons, with skier
 
 - **Snow** – settles on your icons, following their outline, and along the bottom of the screen. Drag an icon slowly and the snow stays on; jerk it and the snow falls off. The mouse pushes and throws it.
 - **Mountains** – take shape from where your icons are, and change as you move them.
+- **Chairlifts** – on the longest slopes they carry skiers up, who then ski back down.
 - **Snowcats** – head out when the snow gets deep and bring it back down. Press `Ctrl+Alt+G` to send them right away.
 - **Cross-country skiers** – follow the slopes. Hit them with the mouse and they tumble, then get back up.
 
@@ -65,11 +75,15 @@ Live snow wallpaper for Windows: snow piles up on your desktop icons, with skier
 2. Open `SnowDesk.exe`. There is nothing to install.
 3. If "Windows protected your PC" appears: **More info → Run anyway**. The program is not digitally signed.
 
-All options are in the menu of the snowflake icon near the clock. The menu is in Italian on Italian Windows and in English everywhere else. `SnowDesk.exe /gatto` sends out the snowcat from a shortcut.
+To adjust everything, click the snowflake near the clock to open the settings window. It is in Italian on Italian Windows and in English everywhere else. `SnowDesk.exe /gatto` sends out the snowcat from a shortcut.
+
+### Suggestions
+
+In the settings, **Suggest an idea** opens a pre-filled GitHub form in your browser: you check it and send it with your own account. The program contains no keys or passwords, and suggestions cannot touch the code: they are messages for the author to read and consider.
 
 ### Privacy
 
-The program never connects to the internet. It reads the position, name and image of your desktop icons only to place snow on them, and does not save them. Preferences are kept in `HKCU\Software\SnowDesk`.
+The program never connects to the internet by itself: it only opens your browser when you press a GitHub button. It reads the position, name and image of your desktop icons only to place snow on them, and does not save them. Preferences are kept in `HKCU\Software\SnowDesk`.
 
 ---
 
@@ -86,7 +100,8 @@ build.bat         # Windows
 |---|---|
 | `src/sim.h` | simulazione e disegno, indipendenti da Windows / simulation and drawing, platform-independent |
 | `src/gatto.h` | disegno del gatto delle nevi / snowcat artwork |
-| `src/main.cpp` | desktop di Windows, icone, menu / Windows desktop, icons, menu |
+| `src/main.cpp` | desktop di Windows e icone / Windows desktop and icons |
+| `src/settings.h` | finestra delle impostazioni e proposte / settings window and suggestions |
 
 Ogni nuovo numero in `VERSION` pubblica una release in automatico. / Each new number in `VERSION` publishes a release automatically.
 

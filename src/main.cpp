@@ -206,7 +206,7 @@ static HDC memDC; static HBITMAP dib; static HGDIOBJ oldBmp;
 static RECT vs;
 static std::vector<uint32_t> bg;
 static uint32_t seed;
-static int cfgInt = 1, cfgOwn = 0; static bool cfgMount = true, iconsReady = false, planNow = true; static std::vector<IRect> monFull;
+static bool iconsReady = false, planNow = true; static std::vector<IRect> monFull;
 static bool outlines = false, dirtyLayout = false;
 static DWORD layoutAt = 0;
 static NOTIFYICONDATAW nid;
@@ -226,7 +226,53 @@ static void setAutorun(bool on) {
     std::wstring q = L"\"" + std::wstring(p) + L"\"";
     RegSetKeyValueW(HKEY_CURRENT_USER, RUNKEY, L"SnowDesk", REG_SZ, q.c_str(), (DWORD)((q.size() + 1) * 2));
 }
-static void applyIntensity() { const float k[] = { 0.45f, 1.f, 2.6f }; W.intensity = k[cfgInt = std::max(0, std::min(2, cfgInt))]; }
+
+// ---------------------------------------------------------------- parametri (tutti interi, salvati nel registro)
+struct Cfg {
+    int snow = 100, wind = 100, iconSnow = 1, hold = 100, mouse = 1;
+    int mount = 1, height = 100, lift = 1;
+    int ski = 1, skiFloor = 1, skiMount = 1, skiAmount = 1, skiFall = 1;
+    int cat = 1, catFloor = 1, catMount = 1, catMode = 0, hi = 25, lo = 10, every = 60;     // catMode: 0 neve alta, 1 a intervalli, 2 solo a comando
+    int own = 0;
+};
+static Cfg cfg;
+struct CfgKey { const wchar_t* name; int Cfg::* v; int mn, mx; };
+static const CfgKey cfgKeys[] = {
+    { L"Neve", &Cfg::snow, 0, 300 }, { L"Vento", &Cfg::wind, 0, 300 }, { L"NeveIcone", &Cfg::iconSnow, 0, 1 }, { L"Tenuta", &Cfg::hold, 40, 300 }, { L"NeveMouse", &Cfg::mouse, 0, 1 },
+    { L"Montagne", &Cfg::mount, 0, 1 }, { L"AltezzaMontagne", &Cfg::height, 50, 140 }, { L"Seggiovie", &Cfg::lift, 0, 1 },
+    { L"Sciatori", &Cfg::ski, 0, 1 }, { L"SciatoriBase", &Cfg::skiFloor, 0, 1 }, { L"SciatoriMonti", &Cfg::skiMount, 0, 1 }, { L"SciatoriQuanti", &Cfg::skiAmount, 0, 2 }, { L"SciatoriCadono", &Cfg::skiFall, 0, 1 },
+    { L"Gatti", &Cfg::cat, 0, 1 }, { L"GattoBase", &Cfg::catFloor, 0, 1 }, { L"GattoMonti", &Cfg::catMount, 0, 1 }, { L"GattoQuando", &Cfg::catMode, 0, 2 },
+    { L"SogliaAlta", &Cfg::hi, 8, 80 }, { L"SogliaBassa", &Cfg::lo, 2, 60 }, { L"GattoOgni", &Cfg::every, 10, 600 }, { L"SfondoPersonale", &Cfg::own, 0, 1 } };
+static void loadCfg() {
+    // chi viene dalla 1.1 ritrova le sue scelte
+    const int si[] = { 45, 100, 260 }, th[][2] = { { 15, 6 }, { 25, 10 }, { 45, 18 } };
+    int o = regGet(L"Intensita", 1); if (o >= 0 && o < 3) cfg.snow = si[o];
+    o = regGet(L"SogliaGatto", 1); if (o >= 0 && o < 3) { cfg.hi = th[o][0]; cfg.lo = th[o][1]; }
+    if (!regGet(L"GattoAuto", 1)) cfg.catMode = 2;
+    for (auto& k : cfgKeys) cfg.*k.v = std::max(k.mn, std::min(k.mx, regGet(k.name, cfg.*k.v)));
+    if (cfg.lo > cfg.hi - 3) cfg.lo = cfg.hi - 3;
+}
+static void saveCfg() { for (auto& k : cfgKeys) regSet(k.name, cfg.*k.v); }
+static void setMounts(bool on);
+static void relayout(DWORD ms);
+// Porta i parametri nel motore. Si puo' chiamare a ogni ritocco.
+static void applyCfg() {
+    static Cfg old; static bool first = true;
+    W.intensity = cfg.snow / 100.f; W.windMul = cfg.wind / 100.f; W.mouseSnow = cfg.mouse; W.dragSpeed = 7.f * cfg.hold;
+    if (W.iconSnow && !cfg.iconSnow) for (auto& p : W.surfs) if (!p->ground()) W.shedAll(p.get());
+    W.iconSnow = cfg.iconSnow;
+    W.mountK = cfg.height / 100.f; W.skiOn = cfg.ski; W.skiFloor = cfg.skiFloor; W.skiMount = cfg.skiMount; W.skiAmount = cfg.skiAmount; W.skiFall = cfg.skiFall;
+    W.catOn = cfg.cat; W.catFloor = cfg.catFloor; W.catMount = cfg.catMount; W.catAuto = cfg.catMode == 0; W.catEvery = cfg.catMode == 1 ? (float)cfg.every : 0.f;
+    W.catHi = (float)cfg.hi; W.catLo = (float)cfg.lo; W.liftOn = cfg.lift;
+    if (!first) {
+        if (old.mount != cfg.mount) setMounts(cfg.mount);
+        if (old.height != cfg.height) planNow = true;
+        if (old.lift != cfg.lift) for (auto& p : W.surfs) if (p->mount) W.planLifts(*p);
+        if (old.own != cfg.own) relayout(0);
+        if (old.ski != cfg.ski || old.skiFloor != cfg.skiFloor || old.skiMount != cfg.skiMount || old.skiAmount != cfg.skiAmount) W.skiWait = std::min(W.skiWait, 1.5f);
+    }
+    old = cfg; first = false;
+}
 
 static bool drawOwnWallpaper(const std::vector<RECT>& full) {
     wchar_t path[MAX_PATH] = L"";
@@ -258,7 +304,7 @@ static BOOL CALLBACK monCb(HMONITOR m, HDC, LPRECT, LPARAM p) {
 
 static void buildBackground(const std::vector<RECT>& full) {
     std::fill(bg.begin(), bg.end(), 0xFF000000u);
-    if (!(cfgOwn && drawOwnWallpaper(full)))
+    if (!(cfg.own && drawOwnWallpaper(full)))
         for (size_t i = 0; i < full.size(); i++) {
             const RECT& r = full[i];
             renderScene(bg.data(), C.W, { r.left - vs.left, r.top - vs.top, r.right - vs.left, r.bottom - vs.top }, W.S, seed + (uint32_t)i * 31);
@@ -308,7 +354,7 @@ static void layout() {
         s->maxH = (bot - m.top) * 0.13f;
         if (i < old.size() && old[i].size() == s->h.size()) s->h = old[i];
         monFull.push_back({ m.left, m.top, m.right, bot });
-        if (cfgMount) {
+        if (cfg.mount) {
             Surf* g = W.addMount((float)m.left, (float)bot, m.right - m.left, s->maxH, seed + (uint32_t)i * 17, (int)((bot - m.top) * 0.75f));
             if (i < oldM.size() && oldM[i]->h.size() == g->h.size()) { g->h = oldM[i]->h; g->base = oldM[i]->base; g->target = oldM[i]->target; }
         }
@@ -396,9 +442,9 @@ static void planMounts() {
     sig = h; planNow = false;
     for (auto& p : W.surfs) if (p->mount && !p->gone) for (auto& m : monFull) if (m.l == (int)p->x && m.b == (int)p->y) W.planMount(*p, box, (float)m.t);
 }
-static void toggleMounts() {
-    cfgMount = !cfgMount; regSet(L"Montagne", cfgMount); planNow = true;
-    if (!cfgMount) { for (auto& p : W.surfs) if (p->mount) p->gone = true; return; }
+static void setMounts(bool on) {
+    planNow = true;
+    if (!on) { for (auto& p : W.surfs) if (p->mount) p->gone = true; return; }
     for (size_t i = 0; i < W.surfs.size();) { if (W.surfs[i]->mount) W.surfs.erase(W.surfs.begin() + i); else i++; }
     for (size_t i = 0; i < monFull.size(); i++) { auto& m = monFull[i]; W.addMount((float)m.l, (float)m.b, m.r - m.l, (m.b - m.t) * 0.13f, seed + (uint32_t)i * 17, (int)((m.b - m.t) * 0.75f)); }
 }
@@ -480,52 +526,32 @@ static void frame() {
 #include "../test/mocklog.h"
 #endif
 
-enum { M_LIGHT = 10, M_MED, M_STORM, M_SCENE, M_OWN, M_NEW, M_CLEAR, M_AUTO, M_OUT, M_EXIT, M_CAT, M_CATAUTO, M_TLOW, M_TMED, M_THIGH, M_SKI, M_MOUNT };
-static int cfgThr = 1;
-static void applyThr() { const float k[][2] = { { 15, 6 }, { 25, 10 }, { 45, 18 } }; cfgThr = std::max(0, std::min(2, cfgThr)); W.catHi = k[cfgThr][0]; W.catLo = k[cfgThr][1]; }
-static const UINT WM_CAT = WM_APP + 1;
+static const UINT WM_CAT = WM_APP + 1, WM_OPEN = WM_APP + 2;
 static const wchar_t* hotName = nullptr;
 static void relayout(DWORD ms) { dirtyLayout = true; layoutAt = GetTickCount() + ms; }
+#include "settings.h"
+
 static void menu() {
-    HMENU m = CreatePopupMenu(); auto chk = [](bool b) { return (UINT)(MF_STRING | (b ? MF_CHECKED : 0)); };
-    AppendMenuW(m, chk(cfgInt == 0), M_LIGHT, tr(L"Neve leggera", L"Light snow")); AppendMenuW(m, chk(cfgInt == 1), M_MED, tr(L"Neve media", L"Medium snow")); AppendMenuW(m, chk(cfgInt == 2), M_STORM, tr(L"Bufera", L"Blizzard"));
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    HMENU m = CreatePopupMenu(); enum { SET = 1, CAT, QUIT };
     std::wstring cat = tr(L"Fai passare il gatto delle nevi", L"Send out the snowcat"); if (hotName) cat += std::wstring(L"\t") + hotName;
-    AppendMenuW(m, MF_STRING, M_CAT, cat.c_str()); AppendMenuW(m, chk(W.catAuto), M_CATAUTO, tr(L"Gatto automatico quando la neve \u00e8 alta", L"Automatic snowcat when snow is deep"));
-    HMENU t = CreatePopupMenu(); AppendMenuW(t, chk(cfgThr == 0), M_TLOW, tr(L"Bassa (da 15 a 6 pixel)", L"Low (15 down to 6 pixels)")); AppendMenuW(t, chk(cfgThr == 1), M_TMED, tr(L"Media (da 25 a 10 pixel)", L"Medium (25 down to 10 pixels)")); AppendMenuW(t, chk(cfgThr == 2), M_THIGH, tr(L"Alta (da 45 a 18 pixel)", L"High (45 down to 18 pixels)"));
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)t, tr(L"Soglia del gatto", L"Snowcat threshold")); AppendMenuW(m, chk(W.skiOn), M_SKI, tr(L"Sciatori di fondo", L"Cross-country skiers")); AppendMenuW(m, chk(cfgMount), M_MOUNT, tr(L"Montagne sotto le icone", L"Mountains below the icons"));
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, chk(!cfgOwn), M_SCENE, tr(L"Paesaggio invernale", L"Winter scenery")); AppendMenuW(m, chk(cfgOwn), M_OWN, tr(L"Il mio sfondo attuale", L"My current wallpaper")); AppendMenuW(m, MF_STRING, M_NEW, tr(L"Genera un nuovo paesaggio", L"Generate new scenery"));
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, M_CLEAR, tr(L"Togli tutta la neve", L"Clear all snow")); AppendMenuW(m, chk(outlines), M_OUT, tr(L"Mostra i contorni rilevati (diagnosi)", L"Show detected outlines (diagnostics)")); AppendMenuW(m, chk(autorun()), M_AUTO, tr(L"Avvia con Windows", L"Start with Windows"));
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, M_EXIT, tr(L"Esci", L"Quit"));
+    AppendMenuW(m, MF_STRING, SET, tr(L"Impostazioni\u2026", L"Settings\u2026")); SetMenuDefaultItem(m, SET, FALSE);
+    AppendMenuW(m, MF_STRING | (cfg.cat ? 0 : MF_GRAYED), CAT, cat.c_str());
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, QUIT, tr(L"Esci", L"Quit"));
     POINT p; GetCursorPos(&p); SetForegroundWindow(hTray); SetTimer(hTray, 1, 16, nullptr);
     int c = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hTray, nullptr);
     KillTimer(hTray, 1); DestroyMenu(m);
-    switch (c) {
-    case M_LIGHT: case M_MED: case M_STORM: cfgInt = c - M_LIGHT; applyIntensity(); regSet(L"Intensita", cfgInt); break;
-    case M_SCENE: case M_OWN: cfgOwn = c == M_OWN; regSet(L"SfondoPersonale", cfgOwn); relayout(0); break;
-    case M_NEW: seed = GetTickCount() * 2654435761u; cfgOwn = 0; regSet(L"SfondoPersonale", 0); relayout(0); break;
-    case M_CLEAR: for (auto& s : W.surfs) std::fill(s->h.begin(), s->h.end(), 0.f); break;
-    case M_CAT: W.startCat(); break;
-    case M_CATAUTO: W.catAuto = !W.catAuto; regSet(L"GattoAuto", W.catAuto); break;
-    case M_TLOW: case M_TMED: case M_THIGH: cfgThr = c - M_TLOW; applyThr(); regSet(L"SogliaGatto", cfgThr); break;
-    case M_MOUNT: toggleMounts(); break;
-    case M_SKI: W.skiOn = !W.skiOn; regSet(L"Sciatori", W.skiOn); break;
-    case M_OUT: outlines = !outlines; break;
-    case M_AUTO: setAutorun(!autorun()); break;
-    case M_EXIT: PostQuitMessage(0); break;
-    }
+    if (c == SET) ui::open(); else if (c == CAT) W.startCat(); else if (c == QUIT) PostQuitMessage(0);
 }
 
 static LRESULT CALLBACK trayProc(HWND h, UINT u, WPARAM w, LPARAM l) {
     if (u == WM_TBC && WM_TBC) { Shell_NotifyIconW(NIM_ADD, &nid); relayout(1500); return 0; }
     switch (u) {
-    case WM_APP: if (LOWORD(l) == WM_RBUTTONUP || LOWORD(l) == WM_LBUTTONUP) menu(); return 0;
+    case WM_APP: if (LOWORD(l) == WM_RBUTTONUP) menu(); else if (LOWORD(l) == WM_LBUTTONUP) ui::open(); return 0;
+    case WM_OPEN: ui::open(); return 0;
     case WM_TIMER: frame(); return 0;
     case WM_HOTKEY: case WM_CAT: W.startCat(); return 0;
     case WM_DISPLAYCHANGE: relayout(800); return 0;
-    case WM_SETTINGCHANGE: if (w == SPI_SETWORKAREA || (w == SPI_SETDESKWALLPAPER && cfgOwn)) relayout(600); return 0;
+    case WM_SETTINGCHANGE: if (w == SPI_SETWORKAREA || (w == SPI_SETDESKWALLPAPER && cfg.own)) relayout(600); return 0;
     case WM_CLOSE: case WM_ENDSESSION: if (u == WM_CLOSE || w) PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, u, w, l);
@@ -542,11 +568,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     CreateMutexW(nullptr, TRUE, L"SnowDesk_istanza");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (wantCat) { if (HWND h = FindWindowW(L"SnowDeskTray", nullptr)) PostMessageW(h, WM_CAT, 0, 0); return 0; }
-        MessageBoxW(nullptr, tr(L"SnowDesk \u00e8 gi\u00e0 in funzione: cerca il fiocco vicino all'orologio.", L"SnowDesk is already running: look for the snowflake near the clock."), L"SnowDesk", MB_ICONINFORMATION); return 0; }
+        if (HWND h = FindWindowW(L"SnowDeskTray", nullptr)) { AllowSetForegroundWindow(ASFW_ANY); PostMessageW(h, WM_OPEN, 0, 0); }   // gia' in funzione: mostra le impostazioni
+        return 0;
+    }
     ULONG_PTR gdi; Gdiplus::GdiplusStartupInput gi; Gdiplus::GdiplusStartup(&gdi, &gi, nullptr);
     timeBeginPeriod(1);
     seed = GetTickCount() * 2654435761u; W.rng.s = seed | 1;
-    cfgInt = regGet(L"Intensita", 1); cfgOwn = regGet(L"SfondoPersonale", 0); cfgMount = regGet(L"Montagne", 1) != 0; applyIntensity();
+    const bool firstRun = !regGet(L"Avviato", 0); loadCfg(); applyCfg();
     WNDCLASSW a{}; a.lpfnWndProc = trayProc; a.hInstance = inst; a.lpszClassName = L"SnowDeskTray"; RegisterClassW(&a);
     WNDCLASSW b{}; b.lpfnWndProc = wndProc; b.hInstance = inst; b.lpszClassName = L"SnowDeskWnd"; b.hCursor = LoadCursor(nullptr, IDC_ARROW); RegisterClassW(&b);
     WM_TBC = RegisterWindowMessageW(L"TaskbarCreated");
@@ -557,23 +585,23 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     layout();
     nid.cbSize = sizeof nid; nid.hWnd = hTray; nid.uID = 1; nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; nid.uCallbackMessage = WM_APP;
     nid.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); lstrcpynW(nid.szTip, L"SnowDesk", 64); Shell_NotifyIconW(NIM_ADD, &nid);
-    cfgThr = regGet(L"SogliaGatto", 1); applyThr(); W.skiOn = regGet(L"Sciatori", 1) != 0;
-    W.catAuto = regGet(L"GattoAuto", 1) != 0;
     if (RegisterHotKey(hTray, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'G')) hotName = L"Ctrl+Alt+G";
     else if (RegisterHotKey(hTray, 1, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 'G')) hotName = tr(L"Ctrl+Alt+Maiusc+G", L"Ctrl+Alt+Shift+G");
     if (wantCat) W.startCat();
+    if (firstRun) { regSet(L"Avviato", 1); ui::open(); }
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr); std::thread th(iconThread);
 
     LARGE_INTEGER fq, t0, t1; QueryPerformanceFrequency(&fq); bool run = true;
     while (run) {
         QueryPerformanceCounter(&t0);
-        MSG m; while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) { run = false; break; } TranslateMessage(&m); DispatchMessageW(&m); }
+        MSG m; while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) { run = false; break; } if (ui::preTranslate(m)) continue; TranslateMessage(&m); DispatchMessageW(&m); }
         if (!run) break;
         frame();
         QueryPerformanceCounter(&t1);
         int left = g_idle ? 200 : 16 - (int)((t1.QuadPart - t0.QuadPart) * 1000 / fq.QuadPart);
         MsgWaitForMultipleObjects(0, nullptr, FALSE, (DWORD)std::max(1, left), QS_ALLINPUT);
     }
+    ui::close();
     if (hotName) UnregisterHotKey(hTray, 1);
     Shell_NotifyIconW(NIM_DELETE, &nid);
     if (hWnd && IsWindow(hWnd)) { HWND p = desk.parent; DestroyWindow(hWnd); RedrawWindow(p, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN); }

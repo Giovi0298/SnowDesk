@@ -33,6 +33,7 @@ struct Surf {
     bool mount = false;         // montagna: come un fondo, ma con la base sagomata (base = -altezza)
     bool gone = false;          // montagna disattivata: si abbassa e poi sparisce
     float catWait = 0; int catDir = 1, skiDir = 1, catSame = 0, skiSame = 0;
+    bool settled = false;
     std::vector<float> target;  // sagoma verso cui la montagna si trasforma
     std::vector<uint8_t> tex; int texH = 0; uint32_t seed = 1; int rev = 0;
     bool ground() const { return floor || mount; }
@@ -65,11 +66,25 @@ struct Cat {
 // Sciatore di fondo (passo alternato).
 struct Skier {
     int floorId, dir; float x, v0, v, ph, amp = 1, wait; uint32_t jacket, pants, hat, ski; bool pack;
-    enum { SKI, AIR, DOWN, RISE }; int st = SKI;      // in piedi, in volo, a terra, si rialza
+    enum { SKI, AIR, DOWN, RISE, QUEUE, RIDE }; int st = SKI;   // in piedi, in volo, a terra, si rialza, in coda, in seggiovia
+    int lift = 0, chair = 0, seat = 0, laps = 0;
     float t = 0, T = 0, z = 0, vz = 0, vx = 0, rot = 0, r0 = 0, r1 = 0;   // rot > 0: cade all'indietro
 };
 
+// Seggiovia: xb stazione a valle, xt stazione a monte (coordinate schermo).
+struct Lift {
+    int id, surfId, d; float xb, xt, p = 0, g = 0; int chairs = 8, towers = 3; bool retire = false;   // d: verso di salita; g: 0..1 montaggio
+};
+
 struct World {
+    std::vector<Lift> lifts;
+    bool liftOn = true;
+    // parametri regolabili
+    float windMul = 1, mountK = 1, catEvery = 0;        // catEvery > 0: gatto a intervalli (secondi)
+    bool iconSnow = true, mouseSnow = true, skiFall = true, skiFloor = true, skiMount = true, catOn = true, catFloor = true, catMount = true;
+    int skiAmount = 1;                                  // 0 pochi, 1 normali, 2 tanti
+    bool catAllowed(const Surf& s) const { return catOn && (s.mount ? catMount : catFloor); }
+    bool skiAllowed(const Surf& s) const { return skiOn && (s.mount ? skiMount : skiFloor); }
     std::vector<Cat> cats;
     std::vector<Skier> skiers;
     bool skiOn = true;
@@ -214,11 +229,12 @@ struct World {
         const float R = brushR * S;
         float vx = dx / dt, vy = dy / dt, sp = len / dt;
         float cap = 2200 * S; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; sp = cap; }
-        for (auto& f : fl) { // anche i fiocchi in aria sentono lo spostamento
+        if (mouseSnow) for (auto& f : fl) { // anche i fiocchi in aria sentono lo spostamento
             float ax = f.x - x1, ay = f.y - y1, d2 = ax * ax + ay * ay, rr = 9 * R * R;
             if (d2 < rr) { float k = (1 - d2 / rr) * std::min(1.f, dt * 6); f.vx += vx * k * .5f; f.vy += vy * k * .5f; }
         }
-        hitSkiers(x0, y0, x1, y1, vx, sp);
+        if (skiFall) hitSkiers(x0, y0, x1, y1, vx, sp);
+        if (!mouseSnow) return;
         int steps = std::max(1, (int)std::ceil(len / (R * 0.35f)));
         steps = std::min(steps, 400);
         float flyF = std::min(0.8f, std::max(0.04f, sp / (1500 * S)));
@@ -290,7 +306,7 @@ struct World {
     // Un gatto per ogni fondo e uno per ogni montagna. false se stanno gia' passando tutti.
     bool startOn(Surf& p) {
         for (auto& c : cats) if (c.floorId == p.id) return false;
-        if (p.gone) return false;
+        if (p.gone || !catAllowed(p)) return false;
         Cat c; float W = (float)p.w(), L = CatSprite::UW * S; const int d = p.catDir = nextDir(p.catDir, p.catSame);
         c.floorId = p.id; c.dir = d; c.x = d > 0 ? p.x - L : p.x + W;
         c.speed = std::max(130 * S, W / 16);
@@ -306,7 +322,12 @@ struct World {
             bool busy = false; for (auto& c : cats) busy |= c.floorId == p->id;
             if (busy) continue;
             float m = p->total() / p->w() / S;
-            if (!catAuto || m <= catLo) p->groom = false; else if (m >= catHi) p->groom = true;
+            if (!catAuto || catEvery > 0 || !catAllowed(*p) || m <= catLo) p->groom = false; else if (m >= catHi) p->groom = true;
+            if (catEvery > 0) {                                     // a intervalli regolari
+                p->catWait = std::min(p->catWait, catEvery) - dt;
+                if (p->catWait <= 0 && startOn(*p)) p->catWait = catEvery;
+                continue;
+            }
             p->catWait -= dt;
             if (p->groom && p->catWait <= 0) startOn(*p);
         }
@@ -314,7 +335,7 @@ struct World {
         for (size_t i = 0; i < cats.size();) {
             Cat& c = cats[i]; Surf* s = nullptr;
             for (auto& p : surfs) if (p->id == c.floorId) s = p.get();
-            if (!s) { cats.erase(cats.begin() + i); continue; }
+            if (!s || !catAllowed(*s)) { cats.erase(cats.begin() + i); continue; }
             const int n = s->w();
             c.x += c.dir * c.speed * dt * std::cos(c.ang) * (1 - 0.25f * std::max(0.f, std::sin(c.ang))); c.run += c.speed * dt;
             int b = (int)std::floor(pivot(c) + c.dir * 69.5f * S * std::cos(c.ang) - s->x);     // posizione della lama
@@ -324,7 +345,7 @@ struct World {
                 c.lev += (h - c.lev) / (28 * S);
                 // spiana dossi e buche e porta via uno strato sottile
                 // lo strato cresce con l'intensita': toglie sempre piu' di quanta ne cada durante il passaggio
-                float layer = std::min(c.lev * 0.85f, (4 + 3 * intensity) * S), target = c.lev - layer;
+                float layer = std::min(c.lev * 0.85f, (4 + 3 * intensity) * S + std::max(0.f, c.lev - catHi * S) * 0.35f), target = c.lev - layer;
                 if (h > target) {
                     float m = h - target, thin = std::min(m, layer); h = target;
                     c.load = std::min(c.load + (m - thin), 1500 * S * S); c.acc += thin * 0.12f;   // il resto dello strato sparisce
@@ -379,7 +400,7 @@ struct World {
             if (!hit) continue;
             float f = std::min(1.f, sp / (1600 * S)), push = std::fabs(vx) > 40 * S ? (vx > 0 ? 1.f : -1.f) : (rng.f() < .5f ? 1.f : -1.f);
             float side = push * k.dir > 0 ? -1.f : 1.f;                                    // spinto in avanti -> cade a faccia in giu'
-            k.st = Skier::AIR; k.t = 0; k.vz = (95 + 130 * f) * S; k.vx = push * (25 + 150 * f) * S; k.T = 2 * k.vz / (520 * S) + (k.z > 0 ? .1f : 0);
+            k.lift = 0; k.st = Skier::AIR; k.t = 0; k.vz = (95 + 130 * f) * S; k.vx = push * (25 + 150 * f) * S; k.T = (k.vz + std::sqrt(k.vz * k.vz + 2 * 520 * S * std::max(0.f, k.z))) / (520 * S);
             k.rot = std::remainder(k.rot, 6.28318f); k.r0 = k.rot; k.r1 = side * (1.5f + (f > .55f ? 6.28318f : 0));   // colpo forte: capriola
             puff(*s, k.x, 5, push);
         }
@@ -413,22 +434,25 @@ struct World {
     }
     void stepSkiers(float dt) {
         if ((skiWait -= dt) <= 0) {
-            skiWait = rng.f(6, 18);
-            if (skiOn) for (auto& p : surfs) if (p->ground() && !p->gone && (!hasMount || rng.f() < 0.75f)) {
+            skiWait = rng.f(6, 18) * (skiAmount == 0 ? 1.8f : skiAmount == 2 ? 0.45f : 1.f);
+            for (auto& p : surfs) if (p->ground() && !p->gone && skiAllowed(*p) && (!hasMount || rng.f() < 0.75f)) {
                 int n = 0; for (auto& k : skiers) n += k.floorId == p->id;
-                if (n < std::min(5, 1 + (int)(p->w() / (640 * S))) && p->total() / std::max(1, p->w()) > 2.5f * S) addSkiers(*p);
+                int cap = std::min(5, 1 + (int)(p->w() / (640 * S))); cap = skiAmount == 0 ? std::max(1, cap / 2) : cap * std::max(1, skiAmount);
+                for (auto& l : lifts) if (l.surfId == p->id) cap += 3;
+                if (n < cap && p->total() / std::max(1, p->w()) > 2.5f * S) addSkiers(*p);
             }
         }
         for (size_t i = 0; i < skiers.size();) {
             Skier& k = skiers[i]; Surf* s = nullptr;
             for (auto& p : surfs) if (p->id == k.floorId) s = p.get();
-            if (!s || !skiOn) { skiers.erase(skiers.begin() + i); continue; }
+            if (!s || !skiAllowed(*s)) { skiers.erase(skiers.begin() + i); continue; }
+            if (k.st == Skier::QUEUE || k.st == Skier::RIDE) { rideStep(k, *s, dt); i++; continue; }
             if (k.st != Skier::SKI) { fallStep(k, *s, dt); i++; continue; }
             float up = (ground(*s, k.x + k.dir * 14 * S, 6 * S) - ground(*s, k.x - k.dir * 10 * S, 6 * S)) / (24 * S);   // pendenza davanti
             float want = k.v0 * std::max(0.45f, std::min(1.9f, 1 - 1.7f * up)), e = std::min(1.f, dt * 2.2f);
             k.v += (want - k.v) * e;
             k.amp += ((up < -0.16f ? 0.12f : 1.f) - k.amp) * e * 1.5f;                       // in discesa scivola raccolto
-            float o = std::sin(k.ph); k.x += k.dir * k.v * dt; k.ph += k.v * dt / (46 * S) * 6.2832f;
+            float ox = k.x, o = std::sin(k.ph); k.x += k.dir * k.v * dt; k.ph += k.v * dt / (46 * S) * 6.2832f;
             if (k.ph > 6.2832f) k.ph -= 6.2832f;
             float c0 = std::sin(k.ph);
             if ((o < 0.9f) != (c0 < 0.9f) && k.amp > 0.6f) {                                 // puntata del bastoncino: sbuffo di neve
@@ -436,9 +460,107 @@ struct World {
                 if (c >= 0 && c < s->w() && s->h[c] > 1.5f * S) { float m = 1.1f * S * S; s->h[c] = std::max(0.f, s->h[c] - m);
                     chunk(s->x + c, s->y + s->base[c] - s->h[c] - S, -k.dir * rng.f(5, 35) * S, -rng.f(30, 70) * S, m, s->id, 0.1f); }
             }
+            if (s->mount && tryBoard(k, ox)) { i++; continue; }
             bool out = k.dir > 0 ? k.x > s->x + s->w() + 30 * S : k.x < s->x - 30 * S;
             if (out) skiers.erase(skiers.begin() + i); else i++;
         }
+    }
+
+    // ---- seggiovie
+    static float baseAt(const Surf& s, float x) { return s.w() ? -s.base[std::max(0, std::min(s.w() - 1, (int)(x - s.x)))] : 0; }
+    // Altezza della fune sopra la barra, nel punto x.
+    float cable(const Lift& l, const Surf& s, float x) const {
+        const int m = l.towers + 1; float t = std::max(0.f, std::min(1.f, (x - l.xb) / (l.xt - l.xb))) * m; int i = std::min(m - 1, (int)t); t -= i;
+        auto top = [&](int k) { return baseAt(s, l.xb + (l.xt - l.xb) * k / m) + (k == 0 || k == m ? 33 : 74) * S * l.g; };
+        return top(i) + (top(i + 1) - top(i)) * t - 14 * S * t * (1 - t) * l.g;
+    }
+    static float chairU(const Lift& l, int k) { float u = l.p + (float)k / l.chairs; return u - std::floor(u); }   // 0-0.5 sale, 0.5-1 scende
+    Surf* surfOf(int id) { for (auto& p : surfs) if (p->id == id) return p.get(); return nullptr; }
+    // Sceglie i pendii piu' lunghi di una montagna: al massimo due.
+    void planLifts(Surf& s) {
+        const int n = s.w(); std::vector<Lift> want;
+        if (liftOn && !s.gone && n > 10) {
+            auto H = [&](int c) { return -s.target[c]; }; const float hy = 25 * S;
+            std::vector<int> ext{ 0 }; int lo = 0, hi = 0, dir = 0;               // minimi e massimi alternati
+            for (int c = 1; c < n; c++) {
+                if (H(c) < H(lo)) lo = c;
+                if (H(c) > H(hi)) hi = c;
+                if (dir >= 0 && H(c) < H(hi) - hy) { ext.push_back(hi); dir = -1; lo = c; }
+                else if (dir <= 0 && H(c) > H(lo) + hy) { ext.push_back(lo); dir = 1; hi = c; }
+            }
+            ext.push_back(dir > 0 ? hi : dir < 0 ? lo : n - 1);
+            struct Run { float len; Lift l; }; std::vector<Run> run; const int edge = (int)(48 * S);
+            for (size_t i = 0; i + 1 < ext.size(); i++) {
+                int a = ext[i], b = ext[i + 1]; if (H(a) > H(b)) std::swap(a, b);
+                const int d = b > a ? 1 : -1; if (a == b) continue;
+                float ha = H(a), hb = H(b);
+                while (a != b && H(a) < ha + 12 * S) a += d;                      // dove il pendio comincia davvero
+                while (a != b && H(b) > hb - 6 * S) b -= d;
+                a = std::max(edge, std::min(n - 1 - edge, a)); b = std::max(edge, std::min(n - 1 - edge, b));
+                float len = std::hypot(float(b - a), H(b) - H(a));
+                if ((b - a) * d < 190 * S || H(b) - H(a) < 95 * S) continue;
+                Lift l{ 0, s.id, d, s.x + a, s.x + b }; l.towers = std::max(2, (int)std::lround(std::abs(b - a) / (125 * S)) - 1); l.chairs = std::max(4, (int)(2 * len / (78 * S)));
+                run.push_back({ len, l });
+            }
+            std::sort(run.begin(), run.end(), [](const Run& x, const Run& y) { return x.len > y.len; });
+            for (auto& q : run) if (want.size() < 2 && q.len > run[0].len * 0.65f) want.push_back(q.l);
+        }
+        for (auto& l : lifts) if (l.surfId == s.id && !l.retire) {
+            bool keep = false;
+            for (size_t i = 0; i < want.size(); i++) if (want[i].d == l.d && std::fabs(want[i].xb - l.xb) < 40 * S && std::fabs(want[i].xt - l.xt) < 40 * S) { keep = true; want.erase(want.begin() + i); break; }
+            l.retire = !keep;
+        }
+        for (auto& l : want) { l.id = nextId++; lifts.push_back(l); }
+    }
+    void stepLifts(float dt) {
+        for (size_t i = 0; i < lifts.size();) {
+            Lift& l = lifts[i]; Surf* s = surfOf(l.surfId);
+            l.g += ((l.retire ? 0.f : 1.f) > l.g ? 1 : -1) * dt / 1.4f; l.g = std::min(1.f, l.g);
+            if (!s || s->gone || (l.retire && l.g <= 0)) {
+                for (auto& k : skiers) if (k.lift == l.id) dropRider(k);
+                lifts.erase(lifts.begin() + i); continue;
+            }
+            float len = std::hypot(l.xt - l.xb, baseAt(*s, l.xt) - baseAt(*s, l.xb)), op = l.p;
+            if (l.g >= 1 || l.retire) l.p += 40 * S * dt / (2 * std::max(60 * S, len));
+            if (l.g >= 1 && !l.retire) for (int k = 0; k < l.chairs; k++) {       // un seggiolino passa a valle: salgono in due
+                float a = op + (float)k / l.chairs, b = l.p + (float)k / l.chairs; if (std::floor(a) == std::floor(b)) continue;
+                int seat = 0; for (auto& q : skiers) if (seat < 2 && q.lift == l.id && q.st == Skier::QUEUE && std::fabs(q.x - l.xb) < 17 * S) { q.st = Skier::RIDE; q.chair = k; q.seat = seat++; q.t = 0; }
+            }
+            l.p -= std::floor(l.p) * (l.p > 1000 ? 1 : 0); i++;
+        }
+        for (auto& k : skiers) if (k.lift && k.st != Skier::AIR) { bool ok = false; for (auto& l : lifts) ok |= l.id == k.lift && !(l.retire && k.st == Skier::QUEUE); if (!ok) dropRider(k); }
+    }
+    void dropRider(Skier& k) {
+        k.lift = 0;
+        if (k.st == Skier::QUEUE) k.st = Skier::SKI;
+        if (k.st != Skier::RIDE) return;
+        k.st = Skier::AIR; k.t = 0; k.vz = 20 * S; k.vx = 0; k.T = (k.vz + std::sqrt(k.vz * k.vz + 1040 * S * std::max(0.f, k.z))) / (520 * S); k.r0 = k.rot = 0; k.r1 = 1.5f;
+    }
+    // Uno sciatore passa davanti alla stazione a valle: sale? Chi scende dalla pista puo' fare un altro giro.
+    bool tryBoard(Skier& k, float ox) {
+        for (auto& l : lifts) {
+            if (l.surfId != k.floorId || l.retire || l.g < 1 || (ox - l.xb) * (k.x - l.xb) > 0 || ox == k.x) continue;
+            int q = 0; for (auto& o : skiers) q += o.lift == l.id && o.st == Skier::QUEUE;
+            if (q >= 5 || k.laps >= 3 || rng.f() > (k.dir == l.d ? 0.88f : 0.6f)) continue;
+            k.st = Skier::QUEUE; k.lift = l.id; k.dir = l.d; k.v = 0; return true;
+        }
+        return false;
+    }
+    void rideStep(Skier& k, Surf& s, float dt) {
+        Lift* l = nullptr; for (auto& q : lifts) if (q.id == k.lift) l = &q;
+        if (!l) { dropRider(k); return; }
+        if (k.st == Skier::QUEUE) {
+            int pos = 0; for (auto& o : skiers) { if (&o == &k) break; pos += o.lift == l->id && o.st == Skier::QUEUE; }
+            float to = l->xb - l->d * (pos / 2 * 15 + pos % 2 * 6) * S, dx = to - k.x, m = 30 * S * dt;
+            k.x += std::max(-m, std::min(m, dx)); k.amp += ((std::fabs(dx) > 2 * S ? .5f : .08f) - k.amp) * std::min(1.f, dt * 5); k.ph = std::fmod(k.ph + dt * 5, 6.2832f); k.z = 0;
+            return;
+        }
+        float u = chairU(*l, k.chair); k.t += dt;
+        if (u >= 0.492f || (u < 0.45f && k.t > 2 && u < 0.001f)) {                // arrivo a monte
+            k.st = Skier::SKI; k.z = 0; k.x = l->xt; k.lift = 0; k.laps++; k.v = 15 * S; k.amp = .4f;
+            k.dir = rng.f() < 0.68f ? -l->d : l->d; return;
+        }
+        k.x = l->xb + (l->xt - l->xb) * 2 * u; k.z = std::max(0.f, cable(*l, s, k.x) - 21 * S - ground(s, k.x, 4 * S));
     }
 
     // ---- montagne
@@ -466,14 +588,14 @@ struct World {
     // Profilo in base alle icone: alto dove sotto c'e' spazio, basso dove le icone arrivano in fondo.
     void planMount(Surf& s, const std::vector<IRect>& icons, float monTop) {
         const int n = s.w(); const float H = s.y - monTop, foot = 24 * S;
-        std::vector<float> a(n, H * 0.72f), h(n), t(n);
+        std::vector<float> a(n, H * std::min(0.85f, 0.72f * mountK)), h(n), t(n);
         for (auto& b : icons) { if (b.b < monTop || b.t > s.y) continue;
             for (int c = std::max(0, (int)(b.l - s.x)); c < std::min(n, (int)(b.r - s.x)); c++) a[c] = std::min(a[c], std::max(0.f, s.y - b.b)); }
         for (int c = 1; c < n; c++) a[c] = std::min(a[c], a[c - 1] + 1.4f);          // spazio libero: cresce allontanandosi dalle icone
         for (int c = n - 2; c >= 0; c--) a[c] = std::min(a[c], a[c + 1] + 1.4f);
         for (int c = 0; c < n; c++) {
             float k = 0.36f + 0.34f * noise1(c / (330 * S), s.seed + 300) + 0.10f * noise1(c / (120 * S), s.seed + 301);
-            h[c] = std::max(foot, a[c] * k - 10 * S);
+            h[c] = std::max(foot, a[c] * k * mountK - 10 * S);
         }
         auto limit = [&](float m) { for (int c = 1; c < n; c++) h[c] = std::min(h[c], h[c - 1] + m); for (int c = n - 2; c >= 0; c--) h[c] = std::min(h[c], h[c + 1] + m); };
         auto blur = [&](int R) { for (int p = 0; p < 3; p++) { double q = 0; int m = 0; for (int c = -R; c < n; c++) { if (c + R < n) { q += h[c + R]; m++; } if (c - R - 1 >= 0) { q -= h[c - R - 1]; m--; } if (c >= 0) t[c] = (float)(q / m); } h.swap(t); } };
@@ -494,15 +616,17 @@ struct World {
                 s.rev++;
             }
             if (s.gone && top < 1.5f) { surfs.erase(surfs.begin() + i); continue; }
+            if (mx > 4 * S) s.settled = false; else if (!s.settled) { s.settled = true; planLifts(s); }     // montagna ferma: posiziona le seggiovie
             hasMount |= !s.gone; i++;
         }
     }
 
     void step(float dt) {
-        stepMounts(dt); stepCats(dt); stepSkiers(dt);
+        stepMounts(dt); stepLifts(dt); stepCats(dt); stepSkiers(dt);
         time += dt;
         wind = 16 * std::sin(time * 0.11f) + 11 * std::sin(time * 0.37f + 1.3f)
              + (intensity > 1.8f ? 70 + 45 * std::sin(time * 0.23f) : 0);
+        wind *= windMul;
         spawn(dt);
         for (auto& p : surfs) { if (!p->floor && (p->vx || p->vy)) shed(p.get(), dt); relax(*p, dt); }
         int minx = 1 << 30, maxx = -(1 << 30), maxy = -(1 << 30);
@@ -530,6 +654,7 @@ struct World {
                 if (rx < 0 || rx >= s.w()) continue;
                 if (f.ignT > 0 && f.ignId == s.id) continue;
                 if (s.mount && !f.lane) continue;
+                if (!iconSnow && !s.ground()) continue;
                 float bs = s.base[(int)rx];
                 if (bs >= NOBASE) continue;
                 float top = s.y + bs - s.h[(int)rx], d = f.y - top;
@@ -739,7 +864,7 @@ struct Canvas {
         if (!s) return;
         const float S = w.S; const int cl = std::max(0, (int)s->x - ox), cr = std::min(W, (int)s->x + s->w() - ox);
         const float gy = World::ground(*s, k.x, 9 * S) / S, by = s->y - oy, bx = k.x - ox;
-        const bool fallen = k.st != Skier::SKI;
+        const bool fallen = k.st == Skier::AIR || k.st == Skier::DOWN || k.st == Skier::RISE;
         auto G = [&](float ux) { if (fallen) return gy; return World::ground(*s, k.x + k.dir * ux * S, 4 * S) / S; };
         auto dark = [](uint32_t c, float f) { return ((uint32_t)(((c >> 16) & 255) * f) << 16) | ((uint32_t)(((c >> 8) & 255) * f) << 8) | (uint32_t)((c & 255) * f); };
         // coordinate del corpo: x in avanti, y in alto dal piano della barra (unita' a 96 dpi)
@@ -781,13 +906,73 @@ struct Canvas {
         IRect q{ (int)(bx - 42 * S), (int)(by - (gy + 58) * S - k.z), (int)(bx + 42 * S), (int)by + 3 }; q.l = std::max(q.l, cl); q.r = std::min(q.r, cr);
         if (clip(q)) dirty.push_back(q);
     }
+    void quad(float x0, float y0, float x1, float y1, uint32_t c, int cl, int cr, const Surf* g = nullptr) {   // g: non scende sotto la roccia
+        if (x0 > x1) std::swap(x0, x1);
+        for (int y = std::max(0, (int)y0); y < std::min(H, (int)std::ceil(y1)); y++) for (int x = std::max(cl, (int)std::floor(x0)); x < std::min(cr, (int)std::ceil(x1)); x++) {
+            float a = std::max(0.f, std::min(x1, x + 1.f) - std::max(x0, (float)x)) * std::max(0.f, std::min(y1, y + 1.f) - std::max(y0, (float)y));
+            if (g && y >= g->y - oy - World::baseAt(*g, (float)(x + ox))) continue;
+            uint32_t& p = px[(size_t)y * W + x]; p = blend(p, (c >> 16) & 255, (c >> 8) & 255, c & 255, a);
+        }
+    }
+    void drawRider(const Skier& k, const World& w, float X, float Y, int cl, int cr) {      // seduto sul seggiolino in (X,Y)
+        const float S = w.S; auto dark = [](uint32_t c, float f) { return ((uint32_t)(((c >> 16) & 255) * f) << 16) | ((uint32_t)(((c >> 8) & 255) * f) << 8) | (uint32_t)((c & 255) * f); };
+        const float sw = 0.6f * std::sin(w.time * 2 + k.ph);                        // le gambe dondolano
+        auto L = [&](float x0, float y0, float x1, float y1, float r0, float r1, uint32_t c) { capsule(X + k.dir * x0 * S, Y - y0 * S, X + k.dir * x1 * S, Y - y1 * S, r0 * S, r1 * S, c, cl, cr); };
+        L(8.5f + sw, -8.5f, 21 + sw, -7, .8f, .8f, k.ski); L(8.5f + sw, -8.5f, -1 + sw, -9.6f, .8f, .8f, k.ski); L(21 + sw, -7, 23.5f + sw, -5, .8f, .6f, k.ski);
+        L(0, 2.6f, 7.5f, 2.6f, 2.6f, 2.1f, k.pants); L(7.5f, 2.6f, 8.6f + sw, -5.6f, 2.1f, 1.6f, k.pants); L(8.6f + sw, -6.8f, 11 + sw, -6.9f, 1.6f, 1.2f, 0x2C303A);
+        if (k.pack) L(-3.6f, 5, -3.8f, 11, 2.3f, 2.2f, 0x39507A);
+        L(0, 3, -.6f, 11.5f, 3, 3.2f, k.jacket); L(-.5f, 12, 0, 15, 1.5f, 1.5f, 0xE3AE8C); L(.6f, 17.6f, .7f, 17.6f, 3, 3, 0xEDBE9E);
+        L(-.7f, 19.1f, 2, 19.5f, 2.3f, 1.9f, k.hat); L(-2, 21.9f, -1.9f, 21.9f, 1.3f, 1.3f, 0xF6F8FC); L(2.3f, 17.7f, 3.2f, 17.7f, .9f, .9f, 0x1E2430);
+        L(6.5f, 5.5f, 1, -6.5f, .5f, .45f, 0xC9D2E0); L(0, 11, 3, 6.6f, 1.7f, 1.5f, dark(k.jacket, .85f)); L(3, 6.6f, 6.4f, 5.4f, 1.5f, 1.3f, dark(k.jacket, .85f)); L(6.6f, 5.4f, 6.7f, 5.4f, 1.4f, 1.4f, 0x2A2E38);
+    }
+    void drawLift(const Lift& l, const World& w) {
+        const Surf* s = nullptr; for (auto& p : w.surfs) if (p->id == l.surfId) s = p.get();
+        if (!s || l.g <= 0) return;
+        const float S = w.S; const int cl = std::max(0, (int)s->x - ox), cr = std::min(W, (int)s->x + s->w() - ox);
+        auto Yc = [&](float x) { return s->y - oy - w.cable(l, *s, x); }; auto Yg = [&](float x) { return s->y - oy - World::baseAt(*s, x); };
+        const float x0 = std::min(l.xb, l.xt), x1 = std::max(l.xb, l.xt); const int N = std::max(4, (int)((x1 - x0) / (14 * S)));
+        auto rope = [&](float up, float r, uint32_t c) { for (int i = 0; i < N; i++) { float a = x0 + (x1 - x0) * i / N, b = x0 + (x1 - x0) * (i + 1) / N; capsule(a - ox, Yc(a) - up, b - ox, Yc(b) - up, r, r, c, cl, cr); } };
+        auto chair = [&](float x, float up, int d, float k) {
+            float X = x - ox, Y = Yc(x) - up, sy = Y + 21 * S; auto col = [&](int r, int g, int b) { return ((uint32_t)(r * k) << 16) | ((uint32_t)(g * k) << 8) | (uint32_t)(b * k); };
+            capsule(X, Y, X - d * 4 * S, Y + 8 * S, .8f * S, .8f * S, col(150, 160, 178), cl, cr); capsule(X - d * 4 * S, Y + 8 * S, X - d * 4 * S, sy, .8f * S, .8f * S, col(150, 160, 178), cl, cr);
+            capsule(X - d * 4.5f * S, sy + S, X + d * 6 * S, sy + S, 1.3f * S, 1.3f * S, col(196, 52, 52), cl, cr); capsule(X - d * 4.5f * S, sy + S, X - d * 5.5f * S, sy - 9 * S, 1.2f * S, 1.2f * S, col(196, 52, 52), cl, cr);
+            quad(X - 2 * S, Y - 1.4f * S, X + 2 * S, Y + 1.4f * S, col(70, 78, 96), cl, cr);
+        };
+        rope(5 * S, .45f * S, 0x4C566C);                                             // ramo di discesa, piu' lontano
+        if (l.g > .9f) for (int k = 0; k < l.chairs; k++) { float u = World::chairU(l, k); if (u >= .5f) chair(l.xt + (l.xb - l.xt) * 2 * (u - .5f), 5 * S, -l.d, .62f); }
+        for (int e = 0; e < 2; e++) {                                                // stazioni
+            float x = e ? l.xt : l.xb; const int o = e ? l.d : -l.d; float X = x - ox, g = Yg(x), t = Yc(x), hx = X + o * 21 * S, gh = Yg(x + o * 21 * S) + 6 * S, hh = 25 * S * l.g;
+            float gt = std::min(Yg(x + o * 6 * S), Yg(x + o * 36 * S));
+            quad(hx - 15 * S, gt - hh, hx + 15 * S, std::max(gh, gt + 26 * S), 0x6E3A33, cl, cr, s); quad(hx - 15 * S, gt - hh, hx - 12 * S, std::max(gh, gt + 26 * S), 0x54291F, cl, cr, s);
+            quad(hx - 8 * S, gt - hh * .72f, hx + 2 * S, gt - hh * .36f, 0xFFD98A, cl, cr); quad(hx - 3.6f * S, gt - hh * .72f, hx - 2.6f * S, gt - hh * .36f, 0x54291F, cl, cr);
+            capsule(hx - 18 * S, gt - hh, hx + 18 * S, gt - hh, 2.6f * S, 2.6f * S, 0xF2F6FD, cl, cr);
+            capsule(X, g - 2 * S, X, t - 3 * S, 2.2f * S, 1.7f * S, 0x59637A, cl, cr);
+            capsule(X - 6 * S, t - 2.5f * S, X + 6 * S, t - 2.5f * S, 3.2f * S, 3.2f * S, 0x2B313E, cl, cr); capsule(X - 5 * S, t - 2.5f * S, X + 5 * S, t - 2.5f * S, 1.2f * S, 1.2f * S, 0xF0B429, cl, cr);
+        }
+        for (int i = 1; i <= l.towers; i++) {                                        // piloni
+            float x = l.xb + (l.xt - l.xb) * i / (l.towers + 1), X = x - ox, t = Yc(x), g = Yg(x);
+            capsule(X, g - 2 * S, X, t - 6 * S, 2.3f * S, 1.4f * S, 0x59637A, cl, cr); capsule(X - .8f * S, g - 2 * S, X - .5f * S, t - 5 * S, .7f * S, .4f * S, 0x98A4BC, cl, cr);
+            capsule(X - 7 * S, t + 1.4f * S, X + 7 * S, t + 1.4f * S, 1.1f * S, 1.1f * S, 0x3B4354, cl, cr); capsule(X - 7 * S, t - 3.6f * S, X + 7 * S, t - 3.6f * S, .9f * S, .9f * S, 0x3B4354, cl, cr);
+            capsule(X - 2 * S, t - 7.5f * S, X + 2 * S, t - 7.5f * S, 1.5f * S, 1.5f * S, 0xF2F6FD, cl, cr);
+        }
+        rope(0, .6f * S, 0x20262F);
+        if (l.g > .9f) for (int k = 0; k < l.chairs; k++) { float u = World::chairU(l, k); if (u < .5f) chair(l.xb + (l.xt - l.xb) * 2 * u, 0, l.d, 1); }
+        for (int seat = 1; seat >= 0; seat--) for (auto& k : w.skiers) if (k.st == Skier::RIDE && k.lift == l.id && k.seat == seat) {
+            float u = World::chairU(l, k.chair); if (u >= .5f) continue; float x = l.xb + (l.xt - l.xb) * 2 * u; drawRider(k, w, x - ox - l.d * seat * 3 * S, Yc(x) + (20 - seat * 1.5f) * S, cl, cr); }
+        // aree da ripristinare: a strisce, per non ridisegnare tutto il pendio
+        for (float a = x0 - 44 * S; a < x1 + 44 * S; a += 40 * S) {
+            float b = a + 40 * S, t = 1e9f, u = -1e9f; for (int i = 0; i <= 4; i++) { float x = a + (b - a) * i / 4; t = std::min({ t, Yc(x), Yg(x) - 34 * S }); u = std::max({ u, Yc(x) + 36 * S, Yg(x) + 20 * S }); }
+            IRect q{ (int)a - ox - 1, (int)(t - 16 * S), (int)b - ox + 2, (int)u + 2 }; if (clip(q)) dirty.push_back(q);
+        }
+    }
     void render(const World& w) {
         composeMounts(w); restore();
         auto isM = [&](int id) { for (auto& p : w.surfs) if (p->id == id) return p->mount; return false; };
         for (int m = 1; m >= 0; m--) {          // prima le montagne, poi il fondo davanti
+            if (m) for (auto& l : w.lifts) drawLift(l, w);
             for (auto& c : w.cats) if (isM(c.floorId) == (m == 1)) drawCat(c, w);
             for (auto& s : w.surfs) if (s->mount == (m == 1)) drawSurf(*s, w.S);
-            for (auto& k : w.skiers) if (isM(k.floorId) == (m == 1)) drawSkier(k, w);
+            for (auto& k : w.skiers) if (k.st != Skier::RIDE && isM(k.floorId) == (m == 1)) drawSkier(k, w);
         }
         for (auto& f : w.fl) drawFlake(f, w.S);
     }

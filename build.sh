@@ -4,5 +4,6 @@
 set -e
 cd "$(dirname "$0")/src"
 mkdir -p ../dist
-${ZIG:-python3 -m ziglang} c++ -target x86_64-windows-gnu -s -O2 -std=c++17 -municode -mwindows main.cpp app.rc -o ../dist/SnowDesk.exe \
+V=$(tr -d "[:space:]" < ../VERSION)
+${ZIG:-python3 -m ziglang} c++ -target x86_64-windows-gnu -s -O2 -std=c++17 -municode -mwindows "-DSNOWDESK_VERSION=\"$V\"" main.cpp app.rc -o ../dist/SnowDesk.exe \
   -lgdi32 -lgdiplus -lole32 -loleaut32 -lshell32 -luuid -lwinmm -ladvapi32 -luser32 "$@"

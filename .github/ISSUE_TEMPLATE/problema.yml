@@ -1,0 +1,17 @@
+name: "🐞 Problema / Problem"
+description: Segnala qualcosa che non funziona / Report something that does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Questa segnalazione sarà pubblica: non scrivere dati personali. / This will be public: please leave out personal details."
+  - type: textarea
+    id: descrizione
+    attributes:
+      label: Che cosa succede? Come si ripete? / What happens? How can it be repeated?
+    validations:
+      required: true
+  - type: input
+    id: versione
+    attributes:
+      label: Versione di SnowDesk / SnowDesk version

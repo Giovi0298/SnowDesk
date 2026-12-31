@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+**IT**
+- **Seggiovie** sui pendii più lunghi: gli sciatori salgono, scendono in pista e fanno un altro giro.
+- **Finestra delle impostazioni** al posto del menu: clic sul fiocco di neve. Ogni parametro si regola da solo e le voci che dipendono da altre si disattivano quando serve.
+- **Proponi un'idea** dalle impostazioni: apre su GitHub un modulo già compilato.
+- Nuovi parametri: vento, tenuta della neve, altezza delle montagne, numero di sciatori, gatto a intervalli o solo a comando.
+
+**EN**
+- **Chairlifts** on the longest slopes: skiers ride up, ski down and go again.
+- **Settings window** replacing the menu: click the snowflake. Every option can be set on its own, and options that depend on others switch off when needed.
+- **Suggest an idea** from the settings: opens a pre-filled form on GitHub.
+- New options: wind, snow grip, mountain height, number of skiers, snowcat at intervals or on demand.
+
 ## 1.1.0
 
 **IT** – Menu e messaggi in inglese quando Windows non è in italiano.
