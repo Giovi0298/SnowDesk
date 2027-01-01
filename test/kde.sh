@@ -12,7 +12,7 @@ if [ "$MODE" = x11 ]; then
   X=$(grep -oE "prima icona [0-9]+,[0-9]+" ~/ps.log | tail -1 | grep -oE "[0-9]+,[0-9]+"); IX=${X%,*}; IY=${X#*,}; echo "icona $IX $IY"
   xdotool mousemove 300 820; for i in $(seq 1 60); do xdotool mousemove $((300+i*14)) 826; sleep .012; done; s 2-mouse
   xdotool mousemove $IX $IY; sleep .5; xdotool mousedown 1; for i in $(seq 1 70); do xdotool mousemove $((IX+i*6)) $((IY+i*2)); sleep .04; done; s 3-trascino-piano; xdotool mouseup 1; sleep 2; s 4-rilasciata
-  xdotool mousemove 900 500 click 3; sleep 2; s 5-menu; xdotool mousemove_relative 60 14 click 1; sleep 12; s 6-impostazioni; xdotool mousemove 800 600; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do xdotool click 5; sleep .1; done; sleep 1; s 7-impostazioni; xdotool key Escape; sleep 1
+  xdotool mousemove 900 500 click 3; sleep 2; s 5-menu; xdotool mousemove_relative 60 14 click 1; sleep 12; s 6-impostazioni; xdotool mousemove 620 640; for i in $(seq 1 40); do xdotool click 5; sleep .1; done; sleep 1; s 7-impostazioni; xdotool key Escape; sleep 1
   for k in 1 2; do $Q org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "desktops().forEach(d => { d.currentConfigGroup = ['Wallpaper', 'io.github.giovi0298.snowdesk', 'General']; d.writeConfig('Sky', $k); d.reloadConfig(); });"; sleep 6; s 8-cielo-$k; done
   konsole > /dev/null 2>&1 & sleep 8; xdotool key super+Page_Up; sleep 1; xdotool search --class konsole windowsize 100% 100% ; sleep 3; pkill konsole
 else sleep 45; ps -C plasmashell -o pcpu,rss; fi
