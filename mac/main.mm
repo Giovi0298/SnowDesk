@@ -133,7 +133,7 @@ static const double PW = 520;
     gApp = self; [NSUserDefaults.standardUserDefaults registerDefaults:defaultsTable()]; _screens = [NSMutableArray new];
     for (NSScreen* s in NSScreen.screens) [_screens addObject:[[SnowScreen alloc] initWithScreen:s]];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(rebuild) name:NSApplicationDidChangeScreenParametersNotification object:nil];
-    _item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength]; NSImage* im = [NSImage imageWithSystemSymbolName:@"snowflake" accessibilityDescription:@"SnowDesk"]; im.template = YES; _item.button.image = im; _item.button.toolTip = @"SnowDesk";
+    _item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength]; NSImage* im = [NSImage imageWithSystemSymbolName:@"snowflake" accessibilityDescription:@"SnowDesk"]; [im setTemplate:YES]; _item.button.image = im; _item.button.toolTip = @"SnowDesk";
     EventTypeSpec ev = { kEventClassKeyboard, kEventHotKeyPressed }; InstallApplicationEventHandler(&hotkey, 1, &ev, nullptr, nullptr); _hotOk = RegisterEventHotKey(kVK_ANSI_G, controlKey | optionKey, { 'snow', 1 }, GetApplicationEventTarget(), 0, &_hot) == noErr; [self menu];
     // solo eventi del mouse: non serve alcun permesso
     [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskMouseMoved | NSEventMaskLeftMouseDown | NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp handler:^(NSEvent* e) { [self mouse:e]; }];
