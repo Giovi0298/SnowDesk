@@ -1,0 +1,12 @@
+name: Mac (prova)
+on: { workflow_dispatch: {}, push: { branches: [mac] } }
+permissions: { contents: read }
+jobs:
+  prova:
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./mac/build.sh
+      - run: bash test/mac.sh
