@@ -171,7 +171,7 @@ static OSStatus hotkey(EventHandlerCallRef, EventRef, void*) { [gApp cat]; retur
     if (!s) { DBG("Finder: %s", m.UTF8String ?: "nessuna risposta"); return; }
     if (_drag) return;
     NSArray* rows = [s componentsSeparatedByString:@"\x1e"]; const double size = [rows.firstObject doubleValue] ?: 64; std::vector<Icon> v;
-    for (NSUInteger i = 1; i < rows.count; i++) { NSArray* c = [rows[i] componentsSeparatedByString:@"\x1f"]; if (c.count < 4) continue; v.push_back({ [c[0] UTF8String], [c[1] doubleValue], [c[2] doubleValue], size, [c[0] pathExtension].lowercaseString, [c[3] isEqualToString:@"1"] }); }
+    for (NSUInteger i = 1; i < rows.count; i++) { NSArray* c = [rows[i] componentsSeparatedByString:@"\x1f"]; if (c.count < 4) continue; v.push_back({ [c[0] UTF8String], [c[1] doubleValue], [c[2] doubleValue], size, [c[0] pathExtension].lowercaseString, (bool)[c[3] isEqualToString:@"1"] }); }
     if (debugOn() && v.size() != _icons.size()) { DBG("icone %zu, lato %.0f", v.size(), size); for (auto& i : v) DBG("  %s %.0f,%.0f cartella %d", i.key.c_str(), i.x, i.y, i.folder); }
     _icons = v; [self share];
 }
