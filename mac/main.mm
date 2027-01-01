@@ -180,7 +180,8 @@ static OSStatus hotkey(EventHandlerCallRef, EventRef, void*) { [gApp cat]; retur
 // Il puntatore e' sulla Scrivania, non sopra una finestra?
 - (BOOL)overDesktop:(NSPoint)p {
     const double H = NSScreen.screens.firstObject.frame.size.height; CGPoint q = CGPointMake(p.x, H - p.y); BOOL over = YES; NSArray* l = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
-    for (NSDictionary* w in l) { const int lv = [w[(id)kCGWindowLayer] intValue]; if (lv < 0 || lv > 25 || [w[(id)kCGWindowAlpha] doubleValue] < .05) continue; CGRect r; if (CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)w[(id)kCGWindowBounds], &r) && CGRectContainsPoint(r, q)) { over = NO; break; } }
+    // dal livello 20 in su ci sono Dock e barra dei menu, con finestre trasparenti grandi come lo schermo
+    for (NSDictionary* w in l) { const int lv = [w[(id)kCGWindowLayer] intValue]; if (lv < 0 || lv >= 20 || [w[(id)kCGWindowAlpha] doubleValue] < .05) continue; CGRect r; if (CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)w[(id)kCGWindowBounds], &r) && CGRectContainsPoint(r, q)) { over = NO; break; } }
     return over;
 }
 - (void)mouse:(NSEvent*)e {
@@ -209,7 +210,7 @@ static OSStatus hotkey(EventHandlerCallRef, EventRef, void*) { [gApp cat]; retur
 - (void)section:(NSString*)s { _y += 18; NSTextField* f = [self label:s size:16 bold:YES]; f.frame = NSMakeRect(20, _y, PW - 40, 22); [_body addSubview:f]; _y += 30; }
 // Una riga: nome, spiegazione (o motivo per cui e' spenta) e controllo a destra.
 - (void)row:(NSString*)title hint:(NSString*)hint why:(Why)why indent:(int)n control:(NSControl*)c width:(double)w {
-    const double x = 20 + n * 18; NSTextField *a = [self label:title size:13 bold:NO], *b = [self label:hint ?: @"" size:11 bold:NO]; b.textColor = NSColor.secondaryLabelColor; a.frame = NSMakeRect(x, _y, PW - x - w - 30, 18); b.frame = NSMakeRect(x, _y + 18, PW - x - w - 30, 15); c.frame = NSMakeRect(PW - 20 - w, _y + 3, w, 26); c.accessibilityLabel = title;
+    const double x = 20 + n * 18; NSTextField *a = [self label:title size:13 bold:NO], *b = [self label:hint ?: @"" size:11 bold:NO]; b.textColor = NSColor.secondaryLabelColor; a.frame = NSMakeRect(x, _y + (hint || why ? 0 : 7), PW - x - w - 30, 18); b.frame = NSMakeRect(x, _y + 18, PW - x - w - 30, 15); c.frame = NSMakeRect(PW - 20 - w, _y + 3, w, 26); c.accessibilityLabel = title;
     for (NSView* v in @[ a, b, c ]) [_body addSubview:v];
     [_refresh addObject:^{ NSString* y = why ? why() : nil; c.enabled = !y; a.textColor = y ? NSColor.tertiaryLabelColor : NSColor.labelColor; b.stringValue = y ?: hint ?: @""; }]; _y += 40;
 }
