@@ -20,6 +20,9 @@ Icona sul desktop: crea un collegamento a SnowDesk.exe e, nelle Proprieta', aggi
 SCIATORI
 Colpiscili col mouse in movimento: cadono e poi si rialzano. Colpo forte = capriola.
 
+CIELO
+Impostazioni > Sfondo > Cielo: notte, giorno, oppure segue l'ora con alba, tramonto e fasi lunari.
+
 PROPOSTE
 Impostazioni > Proponi un'idea: apre su GitHub un modulo gia' compilato, che invii tu.
 

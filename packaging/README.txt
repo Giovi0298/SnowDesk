@@ -20,6 +20,9 @@ For a desktop shortcut, create a shortcut to SnowDesk.exe and add  /gatto  at th
 SKIERS
 Hit them with the moving mouse: they tumble, then get back up.
 
+SKY
+Settings > Background > Sky: night, day, or following the time with sunrise, sunset and moon phases.
+
 IF THE SNOW DOES NOT LINE UP WITH THE ICONS
 In Settings > General, turn on "Show detected outlines": a red line should follow the top edge of each icon.
 

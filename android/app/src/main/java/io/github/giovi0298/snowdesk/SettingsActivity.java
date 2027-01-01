@@ -2,6 +2,7 @@ package io.github.giovi0298.snowdesk;
 
 import static io.github.giovi0298.snowdesk.Prefs.t;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.WallpaperInfo;
@@ -9,12 +10,17 @@ import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.util.DisplayMetrics;
@@ -43,11 +49,11 @@ public class SettingsActivity extends Activity {
     private interface Why { String get(); }          // null = attiva; altrimenti il motivo per cui e' spenta
     private interface Fmt { String get(int v); }
     private static final int BG = 0xFF111A2E, CARD = 0xFF1B2740, TXT = 0xFFF1F5FD, DIM = 0xFFA3B3D1, ACC = 0xFF5AB0F5, BTN = 0xFF2F6FAE;
-    private static final int PICK_IMAGE = 1, PICK_SHOT = 2;
+    private static final int PICK_IMAGE = 1, PICK_SHOT = 2, PICK_PLACE = 3;
     private SharedPreferences p; private float d; private LinearLayout col; private final List<Runnable> refresh = new ArrayList<>(); private GridEditor grid; private TextView status; private boolean problem;
 
     private int v(String k) { return Prefs.get(p, k); }
-    private void set(String k, int x) { p.edit().putInt(k, x).apply(); update(); }
+    private void set(String k, int x) { p.edit().putInt(k, x).apply(); if (k.equals("skyReal")) { if (x == 1) locate(true); else Prefs.forgetPlace(this); } update(); }
     private void update() { for (Runnable r : refresh) r.run(); if (grid != null) grid.invalidate(); }
     private int dp(float x) { return Math.round(x * d); }
 
@@ -106,6 +112,10 @@ public class SettingsActivity extends Activity {
 
         section(t("Sfondo e batteria", "Background and battery"));
         segment("own", t("Immagine", "Picture"), new String[] { t("Paesaggio", "Scenery"), t("La mia foto", "My photo") }, new int[] { 0, 1 }, null, 0);
+        final Why scene = () -> v("own") == 0 ? null : t("Solo con il paesaggio", "Only with the scenery");
+        segment("sky", t("Cielo", "Sky"), new String[] { t("Notte", "Night"), t("Giorno", "Day"), t("Segue l'ora", "By time") }, new int[] { 0, 1, 2 }, scene, 1);
+        toggle("skyReal", t("Sole e luna come nel tuo cielo", "Sun and moon as in your sky"), t("Usa la posizione approssimativa, che resta sul telefono. Spento: si basa sul fuso orario.", "Uses your approximate location, which stays on the phone. Off: based on your time zone."), () -> scene.get() != null ? scene.get() : v("sky") == 2 ? null : t("Solo con “Segue l'ora”", "Only with “By time”"), 2);
+        placeText = text("", 13, DIM, false); placeText.setPadding(dp(34), 0, dp(6), dp(8)); col.addView(placeText); refresh.add(this::placeLine);
         button(t("La mia foto", "My photo"), null, () -> v("own") == 1 ? null : t("Solo con “La mia foto”", "Only with “My photo”"), t("Scegli", "Choose"), () -> pick(PICK_IMAGE), null, false, 1);
         button(t("Nuovo paesaggio", "New scenery"), null, () -> v("own") == 0 ? null : t("Solo con il paesaggio", "Only with the scenery"), t("Genera", "Generate"), () -> set("seed", (int) (System.nanoTime() / 1000 & 0x7FFFFFFF)), null, false, 1);
         slider("base", t("Altezza della base", "Ground height"), t("Alzala sopra la barra delle app in basso", "Raise it above the app dock"), 0, 35, 1, pct, null, 0);
@@ -116,12 +126,38 @@ public class SettingsActivity extends Activity {
         section(t("Proponi un'idea", "Suggest an idea")); suggest();
         button("SnowDesk " + version(), t("Codice, novità e aggiornamenti", "Source, news and updates"), null, t("Apri GitHub", "Open GitHub"), () -> web("https://github.com/Giovi0298/SnowDesk"), null, false);
         button(t("Valori iniziali", "Defaults"), t("Riporta tutti i parametri all'inizio", "Resets every setting"), null, t("Ripristina", "Reset"), () -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setMessage(t("Riportare tutti i parametri ai valori iniziali?", "Reset every setting to its default?"))
-                .setPositiveButton(t("Ripristina", "Reset"), (x, y) -> { SharedPreferences.Editor e = p.edit(); for (String k : Prefs.ENGINE) e.putInt(k, Prefs.def(k)); for (String k : Prefs.OTHER) e.putInt(k, Prefs.def(k)); e.apply(); recreate(); }).setNegativeButton(t("Annulla", "Cancel"), null).show(), null, false);
+                .setPositiveButton(t("Ripristina", "Reset"), (x, y) -> { SharedPreferences.Editor e = p.edit(); for (String k : Prefs.ENGINE) e.putInt(k, Prefs.def(k)); for (String k : Prefs.OTHER) e.putInt(k, Prefs.def(k)); e.apply(); Prefs.forgetPlace(this); recreate(); }).setNegativeButton(t("Annulla", "Cancel"), null).show(), null, false);
         update();
     }
     @Override protected void onResume() {
-        super.onResume(); WallpaperInfo i = WallpaperManager.getInstance(this).getWallpaperInfo(); boolean on = i != null && i.getPackageName().equals(getPackageName());
+        super.onResume(); if (v("skyReal") == 1) locate(false); WallpaperInfo i = WallpaperManager.getInstance(this).getWallpaperInfo(); boolean on = i != null && i.getPackageName().equals(getPackageName());
         status.setText(on ? t("Attivo: le modifiche si vedono subito sulla Home.", "Active: changes show on your home screen right away.") : t("Non ancora attivo come sfondo.", "Not set as wallpaper yet."));
+    }
+
+    // ---- posizione approssimativa: si legge solo qui, con l'app aperta, mai dallo sfondo
+    private TextView placeText;
+    private void placeLine() {
+        double[] q = v("skyReal") == 1 ? Prefs.place(this) : null; placeText.setVisibility(v("skyReal") == 1 && v("sky") == 2 && v("own") == 0 ? View.VISIBLE : View.GONE);
+        placeText.setText(q == null ? t("Posizione non ancora disponibile: per ora si usa il fuso orario.", "Location not available yet: using the time zone for now.") : t("Posizione usata: ", "Location in use: ") + q[0] + "°, " + q[1] + "°. " + t("Si aggiorna quando apri questa pagina.", "Updated when you open this page."));
+    }
+    private void located(Location l) { if (l == null || v("skyReal") != 1) return; Prefs.savePlace(this, l.getLatitude(), l.getLongitude()); p.edit().putInt("place", p.getInt("place", 0) + 1).apply(); update(); }
+    private void locate(boolean ask) {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) { if (ask) requestPermissions(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION }, PICK_PLACE); return; }
+        LocationManager m = (LocationManager) getSystemService(LOCATION_SERVICE); if (m == null) return;
+        Location best = null; java.util.List<String> on = new java.util.ArrayList<>();
+        for (String s : m.getProviders(true)) try { if (!s.equals(LocationManager.PASSIVE_PROVIDER)) on.add(s); Location l = m.getLastKnownLocation(s); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; } catch (SecurityException e) { on.remove(s); }
+        if (best != null) located(best);
+        if (best != null && System.currentTimeMillis() - best.getTime() < 6 * 3600 * 1000L) return;
+        if (on.isEmpty()) { if (ask) toast(t("Attiva la posizione del telefono e riapri questa pagina.", "Turn on the phone's location and reopen this page.")); return; }
+        // una lettura sola da ogni fonte accesa: risponde la prima che puo'
+        for (String s : on) try {
+            if (Build.VERSION.SDK_INT >= 30) m.getCurrentLocation(s, null, getMainExecutor(), this::located);
+            else m.requestSingleUpdate(s, new LocationListener() { @Override public void onLocationChanged(Location l) { located(l); } @Override public void onStatusChanged(String a, int b, Bundle c) {} @Override public void onProviderEnabled(String a) {} @Override public void onProviderDisabled(String a) {} }, getMainLooper());
+        } catch (SecurityException | IllegalArgumentException e) { /* si prova la fonte successiva */ }
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] what, int[] res) {
+        super.onRequestPermissionsResult(code, what, res); if (code != PICK_PLACE) return;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) locate(true); else { set("skyReal", 0); toast(t("Senza posizione, sole e luna seguono il fuso orario.", "Without location, sun and moon follow your time zone.")); }
     }
 
     // ---- azioni

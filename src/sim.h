@@ -7,6 +7,7 @@
 #include <memory>
 #include <vector>
 #include "gatto.h"
+#include "cielo.h"
 
 static const float NOBASE = 1e9f; // colonna senza appoggio (icona trasparente in quel punto)
 
@@ -78,6 +79,7 @@ struct Lift {
 };
 
 struct World {
+    Sky sky;                    // luce su montagne, alberi e fari
     std::vector<Lift> lifts;
     bool liftOn = true, towOn = true;
     // parametri regolabili
@@ -735,6 +737,8 @@ struct Canvas {
             std::copy(bg + (size_t)y * W + r.l, bg + (size_t)y * W + r.r, px + (size_t)y * W + r.l);
         dirty.clear();
     }
+    // Nuovo paesaggio (e' cambiata la luce): neve e personaggi restano dove sono.
+    void swapScene(std::vector<uint32_t>&& s) { if (s.size() != (size_t)W * H) return; scene = std::move(s); std::copy(scene.begin(), scene.end(), bg); for (auto& d : drawn) d.rev = -1; dirty.push_back({ 0, 0, W, H }); }
     // Ridisegna in bg il corpo delle montagne cambiate.
     void composeMounts(const World& w) {
         if (scene.size() != (size_t)W * H) return;
@@ -747,8 +751,10 @@ struct Canvas {
             const int sx = (int)s.x - ox, bot = std::min(H, (int)s.y - oy), x0 = std::max(0, sx), x1 = std::min(W, sx + n);
             std::vector<float> top(n); float mn = 1e9f; for (int c = 0; c < n; c++) { top[c] = s.y - oy + s.base[c]; mn = std::min(mn, top[c]); }
             const int newTop = std::max(0, (int)mn - 1), y0 = std::min(d->top, newTop);
-            static uint8_t cr[512], cg[512], cb[512]; static bool lut = false;       // dalla cresta (chiara) alla base (scura)
-            if (!lut) { lut = true; for (int i = 0; i < 512; i++) { float t = i / 511.f; t = 1 - (1 - t) * (1 - t); cr[i] = (uint8_t)(74 - 48 * t); cg[i] = (uint8_t)(94 - 57 * t); cb[i] = (uint8_t)(138 - 77 * t); } }
+            uint8_t cr[512], cg[512], cb[512]; const float D = w.sky.day, G = w.sky.glow * .22f;       // dalla cresta (chiara) alla base (scura)
+            auto mx = [&](float a, float b) { return a + (b - a) * D; }; auto warm = [&](float v, float k) { return (int)(v + (k - v) * G); };
+            for (int i = 0; i < 512; i++) { float t = i / 511.f; t = 1 - (1 - t) * (1 - t); cr[i] = (uint8_t)(mx(74, 146) - mx(48, 66) * t); cg[i] = (uint8_t)(mx(94, 164) - mx(57, 64) * t); cb[i] = (uint8_t)(mx(138, 194) - mx(77, 62) * t); }
+            const int or_ = warm(mx(168, 232), 255), og = warm(mx(186, 240), 186), ob = warm(mx(220, 250), 160), tr_ = (int)mx(24, 44), tg = (int)mx(36, 76), tb = (int)mx(58, 74), lr = (int)mx(186, 240), lg = (int)mx(204, 246), lb = (int)mx(234, 252);
             const float inv = 511 / (300 * S), fr = 1 / (26 * S);
             for (int y = y0; y < bot; y++) {
                 uint32_t* o = bg + (size_t)y * W; const uint32_t* q = scene.data() + (size_t)y * W;
@@ -756,7 +762,7 @@ struct Canvas {
                     float dd = y + 1 - top[x - sx]; if (dd <= 0) { o[x] = q[x]; continue; }
                     int di = (int)dd, t = std::min(511, (int)(dd * inv)), v = s.texH ? s.tex[(size_t)std::min(di, s.texH - 1) * n + x - sx] - 128 : 0;
                     v = v * 3 / 16; int r = cr[t] + v, g = cg[t] + v, b = cb[t] + v * 5 / 4;
-                    float f = dd * fr + v * .03f; if (f < 1) { f = (1 - std::max(0.f, f)) * .55f; r += (int)((168 - r) * f); g += (int)((186 - g) * f); b += (int)((220 - b) * f); }   // neve vecchia sotto la cresta
+                    float f = dd * fr + v * .03f; if (f < 1) { f = (1 - std::max(0.f, f)) * .55f; r += (int)((or_ - r) * f); g += (int)((og - g) * f); b += (int)((ob - b) * f); }   // neve vecchia sotto la cresta
                     r = std::max(0, std::min(255, r)); g = std::max(0, std::min(255, g)); b = std::max(0, std::min(255, b));
                     o[x] = dd < 1 ? blend(q[x], r, g, b, dd) : 0xFF000000u | (r << 16) | (g << 8) | b;
                 }
@@ -777,7 +783,7 @@ struct Canvas {
                     for (int x = std::max(x0, (int)(T.x - hw)); x <= std::min(x1 - 1, (int)(T.x + hw)); x++) {
                         if (y < top[x - sx] + 8 * S) continue;
                         float sn = ft < .4f && u > .04f ? (.4f - ft) * (x < T.x ? 1.5f : 2.1f) : 0;
-                        bg[(size_t)y * W + x] = blend(0xFF000000u | ((int)(24 * k) << 16) | ((int)(36 * k) << 8) | (int)(58 * k), 186, 204, 234, std::min(.8f, sn));
+                        bg[(size_t)y * W + x] = blend(0xFF000000u | ((int)(tr_ * k) << 16) | ((int)(tg * k) << 8) | (int)(tb * k), lr, lg, lb, std::min(.8f, sn));
                     }
                 }
             }
@@ -863,7 +869,7 @@ struct Canvas {
             }
             IRect r{ c.dir > 0 ? (int)bx - 1 : (int)bx - n - 1, (int)lo - 2, 0, (int)hi + 2 }; r.r = r.l + n + 3; if (clip(r)) dirty.push_back(r);
         };
-        beam(113, 30, 120, 0.34f, 0.10f); beam(96, 64, 130, 0.16f, 0.24f);
+        const float dark = 1 - .85f * w.sky.day; beam(113, 30, 120, 0.34f * dark, 0.10f); beam(96, 64, 130, 0.16f * dark, 0.24f);
         const auto& f = cat.px[(int)(c.run / (5.5f * S) * CatSprite::FR) % CatSprite::FR];
         float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
         for (int i = 0; i < 4; i++) { float x, y; T(i & 1 ? CatSprite::UW : 0, i & 2 ? CatSprite::UH : 0, x, y); x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
@@ -1030,39 +1036,52 @@ struct Canvas {
     }
 };
 
-// ------------------------------------------------- paesaggio notturno procedurale
+// ------------------------------------------------- paesaggio procedurale
 inline float fbm(float x, uint32_t seed, int oct) {
     float a = .5f, s = 0; for (int i = 0; i < oct; i++) { s += a * noise1(x, seed + i); x *= 2.03f; a *= .5f; } return s;
 }
 
-inline void renderScene(uint32_t* buf, int stride, IRect m, float S, uint32_t seed) {
-    const int w = m.r - m.l, h = m.b - m.t;
+inline void renderScene(uint32_t* buf, int stride, IRect m, float S, uint32_t seed, const Sky& sky = Sky()) {
+    const int w = m.r - m.l, h = m.b - m.t; const float D = sky.day, G = sky.glow;
     auto mix = [](float a, float b, float t) { return a + (b - a) * t; };
-    const float mxx = w * (0.62f + 0.2f * hash1(1, seed)), my = h * 0.2f, mr = h * 0.036f;
-    const float cols[4][3] = { {9, 15, 36}, {23, 38, 74}, {62, 84, 128}, {126, 138, 172} };
+    auto Y = [&](float f) { return h * (0.56f - 0.47f * f); };                      // da quota a pixel
+    const float mxx = w * (sky.classic ? 0.62f + 0.2f * hash1(1, seed) : sky.mx), my = sky.classic ? h * 0.2f : Y(sky.my), mr = h * 0.036f, sxx = w * sky.sx, syy = Y(sky.sy), sr = h * 0.041f;
+    const auto& cols = sky.col; const float low = 1 - cielo::smooth(0.05f, 0.5f, sky.sy), sc[3] = { 255, mix(248, 214, low), mix(226, 150, low) }, mg = (sky.classic ? 1 : .25f + .75f * sky.lit) * (1 - .8f * D);
+    const float ca = std::cos(sky.limb), sa = std::sin(sky.limb), term = 1 - 2 * sky.lit;
     for (int y = 0; y < h; y++) {
         float t = std::min(1.f, y / (h * 0.78f)) * 3; int k = std::min(2, (int)t); t -= k;
+        float row[3]; for (int i = 0; i < 3; i++) row[i] = mix(cols[k][i], cols[k + 1][i], t);
         for (int x = 0; x < w; x++) {
-            float c[3]; for (int i = 0; i < 3; i++) c[i] = mix(cols[k][i], cols[k + 1][i], t);
-            float d = std::sqrt((x - mxx) * (x - mxx) + (y - my) * (y - my));
-            float gl = std::exp(-d / (h * 0.16f)) * 0.34f, disc = std::min(1.f, std::max(0.f, mr - d + .5f));
-            const float mc[3] = { 238, 240, 246 };
-            float dither = (hash1(x * 7919 + y * 104729, seed) - .5f) * 1.6f;
-            for (int i = 0; i < 3; i++) { c[i] = mix(c[i], 205, gl); c[i] = mix(c[i], mc[i], disc); c[i] = std::max(0.f, std::min(255.f, c[i] + dither)); }
+            float c[3] = { row[0], row[1], row[2] };
+            const float dither = (hash1(x * 7919 + y * 104729, seed) - .5f) * 1.6f;
+            if (sky.sun) {
+                const float d = std::sqrt((x - sxx) * (x - sxx) + (y - syy) * (y - syy)), gl = std::min(.9f, std::exp(-d / (h * mix(.13f, .26f, G))) * mix(.5f, .66f, G)), disc = std::min(1.f, std::max(0.f, sr - d + .5f));
+                for (int i = 0; i < 3; i++) { c[i] = mix(c[i], sc[i], gl); c[i] = mix(c[i], i == 2 ? mix(240, 190, low) : sc[i], disc); }
+            }
+            if (sky.moon) {
+                const float dx = x - mxx, dy = y - my, d = std::sqrt(dx * dx + dy * dy); const float gl = std::exp(-d / (h * 0.16f)) * 0.34f * mg; float disc = std::min(1.f, std::max(0.f, mr - d + .5f)); static const float mc[3] = { 238, 240, 246 };
+                if (gl > .002f) for (int i = 0; i < 3; i++) c[i] = mix(c[i], 205, gl);
+                if (disc > 0) {
+                    float on = 1; if (!sky.classic) { const float u = (dx * ca - dy * sa) / mr, v = (dx * sa + dy * ca) / mr; on = std::max(0.f, std::min(1.f, (u - term * std::sqrt(std::max(0.f, 1 - v * v))) * mr * .8f + .5f)); }
+                    const float a = disc * (on * (1 - .45f * D) + (1 - on) * .10f * (1 - D)); for (int i = 0; i < 3; i++) c[i] = mix(c[i], mc[i], a);
+                }
+            }
+            for (int i = 0; i < 3; i++) c[i] = std::max(0.f, std::min(255.f, c[i] + dither));
             buf[(size_t)(m.t + y) * stride + m.l + x] = 0xFF000000u | ((int)c[0] << 16) | ((int)c[1] << 8) | (int)c[2];
         }
     }
-    int stars = (int)(w * (float)h / (7000 * S * S));
+    int stars = sky.stars > .02f ? (int)(w * (float)h / (7000 * S * S)) : 0;
     for (int i = 0; i < stars; i++) {
         int x = (int)(hash1(i * 3, seed + 9) * (w - 2)), y = (int)(hash1(i * 3 + 1, seed + 9) * h * 0.5f);
-        float a = hash1(i * 3 + 2, seed + 9); a = a * a * 0.85f * (1 - y / (h * 0.5f));
-        if (std::hypot(x - mxx, y - my) < mr * 1.6f) continue;
-        int z = a > 0.45f && S >= 1 ? 2 : 1;
+        float a = hash1(i * 3 + 2, seed + 9); a = a * a * 0.85f * (1 - y / (h * 0.5f)) * sky.stars;
+        if (sky.moon && std::hypot(x - mxx, y - my) < mr * 1.6f) continue;
+        int z = hash1(i * 3 + 2, seed + 9) > 0.73f && S >= 1 ? 2 : 1;
         for (int j = 0; j < z; j++) for (int q = 0; q < z; q++) { uint32_t& p = buf[(size_t)(m.t + y + j) * stride + m.l + x + q]; p = Canvas::blend(p, 225, 232, 255, a); }
     }
+    auto warm = [&](float v, float k) { return mix(v, k, G * .55f); }; const float fr = cols[3][0], fg = cols[3][1], fb = cols[3][2], lr = warm(mix(200, 242, D), 255), lg = warm(mix(214, 247, D), 178), lb = warm(mix(238, 253, D), 150), lk = 1 + .3f * D;
     for (int L = 0; L < 2; L++) { // montagne con creste innevate
         float freq = (L ? 5.2f : 3.4f) / std::max((float)w, h * 1.25f), baseY = h * (L ? 0.68f : 0.58f), amp = h * (L ? 0.24f : 0.32f);
-        float r = L ? 54 : 84, g = L ? 72 : 103, b = L ? 112 : 148;
+        float r = mix(L ? 54 : 84, L ? 96 : 130, D), g = mix(L ? 72 : 103, L ? 124 : 156, D), b = mix(L ? 112 : 148, L ? 168 : 194, D);
         for (int x = 0; x < w; x++) {
             float n = fbm(x * freq, seed + 20 + L * 7, 7), top = baseY - (n - 0.45f) * amp * 1.6f;
             float n2 = fbm((x + 3 * S) * freq, seed + 20 + L * 7, 7), sl = (n - n2) * amp / (3 * S);
@@ -1070,16 +1089,16 @@ inline void renderScene(uint32_t* buf, int stride, IRect m, float S, uint32_t se
             for (int y = std::max(0, (int)top); y < h; y++) {
                 float d = y - top, a = std::min(1.f, d + 1), k = std::max(0.f, 1 - d / std::max(1.f, snow));
                 k = std::min(1.f, k * 2.2f) * (0.42f + 0.4f * std::max(-1.f, std::min(1.f, sl)));
-                k = std::max(0.f, k);
+                k = std::min(1.f, std::max(0.f, k) * lk);
                 float fog = std::min(1.f, d / (h * 0.36f)) * 0.42f;
                 uint32_t& p = buf[(size_t)(m.t + y) * stride + m.l + x];
-                p = Canvas::blend(p, (int)mix(mix(r, 200, k), 126, fog), (int)mix(mix(g, 214, k), 140, fog), (int)mix(mix(b, 238, k), 172, fog), a);
+                p = Canvas::blend(p, (int)mix(mix(r, lr, k), fr, fog), (int)mix(mix(g, lg, k), fg, fog), (int)mix(mix(b, lb, k), fb, fog), a);
             }
         }
     }
     for (int L = 0; L < 3; L++) { // tre file di abeti
         float gy = h * (0.80f + 0.075f * L), th = h * (0.075f + 0.045f * L);
-        int cr = 48 - 15 * L, cg = 65 - 18 * L, cb = 96 - 25 * L;
+        int cr = (int)mix(48 - 15.f * L, 112 - 34.f * L, D), cg = (int)mix(65 - 18.f * L, 142 - 32.f * L, D), cb = (int)mix(96 - 25.f * L, 156 - 42.f * L, D); const int tr = (int)mix(176, 238, D), tg = (int)mix(196, 245, D), tb = (int)mix(228, 251, D);
         auto ground = [&](float x) { return gy + (fbm(x * 3.f / w, seed + 80 + L, 3) - .45f) * h * 0.10f; };
         for (int x = 0; x < w; x++) for (int y = std::max(0, (int)ground((float)x)); y < h; y++)
             buf[(size_t)(m.t + y) * stride + m.l + x] = 0xFF000000u | (cr << 16) | (cg << 8) | cb;
@@ -1095,7 +1114,7 @@ inline void renderScene(uint32_t* buf, int stride, IRect m, float S, uint32_t se
                     float e = std::fabs(q - bx) / std::max(1.f, hw);
                     float sn = ft < 0.38f && u > 0.05f ? (0.38f - ft) * (0.5f + 0.5f * e) * (q < bx ? 0.75f : 1.15f) : 0;
                     uint32_t& p = buf[(size_t)(m.t + y) * stride + m.l + q];
-                    p = Canvas::blend(0xFF000000u | (cr << 16) | (cg << 8) | cb, 176, 196, 228, sn * (1.1f - 0.12f * L));
+                    p = Canvas::blend(0xFF000000u | (cr << 16) | (cg << 8) | cb, tr, tg, tb, std::min(1.f, sn * (1.1f - 0.12f * L) * (1 + .6f * D)));
                 }
             }
             x += H * (0.16f + 0.5f * hash1(i, seed + 99 + L) * hash1(i / 5, seed + 101 + L) * 2); i++;

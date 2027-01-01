@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+**IT**
+- **Cielo di notte, di giorno o che segue l'ora**, su tutte le piattaforme. Alba, tramonto, percorso del sole e della luna e fasi lunari sono calcolati senza internet da data, ora e fuso orario. Cambiano anche i colori di montagne, alberi e neve.
+- **Android:** "Sole e luna come nel tuo cielo" usa la posizione approssimativa. È facoltativa, resta sul telefono e si cancella quando la spegni.
+- **KDE:** la pagina delle impostazioni non scorreva e le voci in basso erano irraggiungibili. Corretto.
+
+**EN**
+- **Night sky, day sky, or one that follows the time**, on every platform. Sunrise, sunset, the paths of sun and moon and the moon phases are worked out offline from date, time and time zone. Mountains, trees and snow change colour too.
+- **Android:** "Sun and moon as in your sky" uses your approximate location. It is optional, stays on the phone and is deleted when you turn it off.
+- **KDE:** the settings page did not scroll, leaving the lower options out of reach. Fixed.
+
 ## 1.6.0
 
 **IT**

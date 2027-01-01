@@ -41,6 +41,8 @@ static const wchar_t* nThr() { return !cfg.cat ? nCat() : cfg.catMode == 0 ? nul
 static const wchar_t* nEvery() { return !cfg.cat ? nCat() : cfg.catMode == 1 ? nullptr : tr(L"Solo con \u201CA intervalli\u201D", L"Only with \u201CAt intervals\u201D"); }
 static const wchar_t* nScene() { return cfg.own ? tr(L"Solo con il paesaggio invernale", L"Only with winter scenery") : nullptr; }
 
+static const wchar_t* nSkyT() { return cfg.own ? nScene() : cfg.sky == 2 ? nullptr : tr(L"Solo con \u201CSegue l'ora\u201D", L"Only with \u201CFollows the time\u201D"); }
+
 static void invalidate() { if (wnd) InvalidateRect(wnd, nullptr, FALSE); }
 static void changed(int* v) {
     if (v == &autoV) setAutorun(autoV != 0);
@@ -121,6 +123,8 @@ static void build() {
     sli(3, tr(L"Pausa fra i passaggi", L"Pause between runs"), nullptr, &cfg.every, 10, 600, 10, secs, nEvery, 2);
     but(3, tr(L"Fallo passare adesso", L"Send it out now"), hotName, tr(L"Parti!", L"Go!"), doCat, nCat, 1);
     seg(4, tr(L"Immagine", L"Picture"), L"", &cfg.own, { tr(L"Paesaggio invernale", L"Winter scenery"), tr(L"Il mio sfondo", L"My wallpaper") });
+    seg(4, tr(L"Cielo", L"Sky"), L"", &cfg.sky, { tr(L"Notte", L"Night"), tr(L"Giorno", L"Day"), tr(L"Segue l'ora", L"Follows the time") }, nScene, 1);
+    items.push_back({ 4, NOTE, tr(L"Sole e luna", L"Sun and moon"), tr(L"Calcolati da data, ora e fuso orario, con alba, tramonto e fasi lunari", L"Worked out from date, time and time zone, with sunrise, sunset and moon phases"), nullptr, 0, 0, 0, nSkyT, nullptr, {}, nullptr, 2, {}, {} });
     but(4, tr(L"Nuovo paesaggio", L"New scenery"), tr(L"Cambia monti, boschi e luna", L"New mountains, woods and moon"), tr(L"Genera", L"Generate"), doScene, nScene, 1);
     tog(5, tr(L"Avvia con Windows", L"Start with Windows"), tr(L"Parte da solo quando accendi il PC", L"Runs by itself when you sign in"), &autoV);
     tog(5, tr(L"Mostra i contorni rilevati", L"Show detected outlines"), tr(L"Diagnosi: linea rossa sul bordo delle icone", L"Diagnostics: red line along icon edges"), &outV);
@@ -134,7 +138,7 @@ static void build() {
         if (i.page == P_SEND && i.type == BUTTON) { i.r = RectF(NAVW + 24.f, HH - 74.f, (float)WW - NAVW - 48, 50); i.c = RectF(WW - 24.f - 210, HH - 68.f, 210, 38); continue; }
         i.r = RectF(x, y[i.page], w, h); y[i.page] += h + 7;
         i.c = i.type == TOGGLE ? RectF(x + w - 62, i.r.Y + h / 2 - 12, 46, 24) : i.type == SLIDER ? RectF(x + w - 196, i.r.Y + h / 2 - 1, 180, 18)
-            : i.type == SEG ? RectF(x + 14, i.r.Y + 40, w - 28, 32) : RectF(x + w - 150, i.r.Y + h / 2 - 17, 136, 34);
+            : i.type == NOTE ? RectF(x + w, i.r.Y, 0, 0): i.type == SEG ? RectF(x + 14, i.r.Y + 40, w - 28, 32) : RectF(x + w - 150, i.r.Y + h / 2 - 17, 136, 34);
     }
 }
 
@@ -237,7 +241,7 @@ static void press(int n, float x) {
 }
 static void moveFocus(int dir) {
     std::vector<int> o; for (int i = 0; i < NP; i++) o.push_back(1000 + i);
-    for (size_t n = 0; n < items.size(); n++) if (items[n].page == page && !items[n].why()) { if (page == P_SEND && items[n].type == BUTTON) { o.push_back(2000); o.push_back(2001); } o.push_back((int)n); }
+    for (size_t n = 0; n < items.size(); n++) if (items[n].page == page && !items[n].why() && items[n].type != NOTE) { if (page == P_SEND && items[n].type == BUTTON) { o.push_back(2000); o.push_back(2001); } o.push_back((int)n); }
     HWND f = GetFocus(); int cur = f == edTitle ? 2000 : f == edBody ? 2001 : focus; auto it = std::find(o.begin(), o.end(), cur);
     int k = it == o.end() ? (dir > 0 ? page : (int)o.size() - 1) : (int)((it - o.begin() + dir + (int)o.size()) % (int)o.size());
     keys = true; focus = o[k]; SetFocus(focus == 2000 ? edTitle : focus == 2001 ? edBody : wnd); invalidate();

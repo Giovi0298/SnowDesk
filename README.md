@@ -34,6 +34,10 @@
 
 ![Impostazioni / Settings](docs/settings.png)
 
+**Il cielo segue l'ora: un giorno in pochi secondi / The sky follows the time: a day in a few seconds**
+
+![Cielo / Sky](docs/sky.gif)
+
 **Sciatori colpiti dal mouse / Skiers hit by the mouse**
 
 ![Sciatori / Skiers](docs/skiers.gif)
@@ -53,6 +57,7 @@ Sfondo animato per Windows: la neve si posa sulle icone, con sciatori, gatti del
 - **Seggiovie e skilift** – le prime sui pendii più lunghi, i secondi sulle salite corte: portano su gli sciatori, che poi scendono in pista.
 - **Gatti delle nevi** – partono quando la neve è alta e la riportano sotto la soglia. `Ctrl+Alt+G` per farli passare subito.
 - **Sciatori di fondo** – seguono le pendenze. Se li colpisci col mouse cadono, poi si rialzano.
+- **Cielo** – sempre notte, sempre giorno, oppure segue l'ora: alba, tramonto, sole e luna con la sua fase vera, calcolati senza internet da data, ora e fuso orario.
 
 ### Avvio
 
@@ -68,7 +73,9 @@ Per regolare tutto, clic sul fiocco di neve vicino all'orologio: si apre la fine
 2. Apri SnowDesk e tocca **Imposta come sfondo**.
 3. Per la neve sulle icone, attiva **Neve sulle icone** e segna le caselle occupate: Android non dice alle app dove sono le icone.
 
-Scorri il dito per spostare la neve, tocca gli sciatori per farli cadere, doppio tocco per il gatto. L'app non chiede alcun permesso.
+Scorri il dito per spostare la neve, tocca gli sciatori per farli cadere, doppio tocco per il gatto.
+
+Con il cielo su **Segue l'ora** puoi attivare **Sole e luna come nel tuo cielo**: solo allora l'app chiede la posizione, e basta quella approssimativa. È l'unico permesso, è facoltativo, e senza si usa il fuso orario.
 
 ### Mac (sperimentale)
 
@@ -102,6 +109,8 @@ Dalle impostazioni, **Proponi un'idea** apre nel browser un modulo di GitHub gi�
 
 Il programma non si collega a internet da solo: apre il browser soltanto quando premi un pulsante di GitHub. Legge posizione, nome e immagine delle icone del desktop solo per posarci la neve, senza salvarli. Le preferenze restano in `HKCU\Software\SnowDesk`.
 
+Su Android la posizione, se la consenti, viene arrotondata a circa 10 km e salvata solo sul telefono, fuori dai backup. L'app non ha il permesso di usare internet, quindi non può inviarla. Si legge solo mentre le impostazioni sono aperte e si cancella quando spegni la voce.
+
 ---
 
 ## English
@@ -113,6 +122,7 @@ Live snow wallpaper for Windows: snow piles up on your desktop icons, with skier
 - **Chairlifts and drag lifts** – the former on the longest slopes, the latter on short climbs: they take skiers up, who then ski back down.
 - **Snowcats** – head out when the snow gets deep and bring it back down. Press `Ctrl+Alt+G` to send them right away.
 - **Cross-country skiers** – follow the slopes. Hit them with the mouse and they tumble, then get back up.
+- **Sky** – always night, always day, or following the time: sunrise, sunset, sun and moon with its real phase, worked out offline from date, time and time zone.
 
 ### Getting started
 
@@ -128,7 +138,9 @@ To adjust everything, click the snowflake near the clock to open the settings wi
 2. Open SnowDesk and tap **Set as wallpaper**.
 3. For snow on icons, turn on **Snow on icons** and mark the occupied cells: Android does not tell apps where icons are.
 
-Swipe to move the snow, tap skiers to knock them over, double-tap for the snowcat. The app asks for no permissions.
+Swipe to move the snow, tap skiers to knock them over, double-tap for the snowcat.
+
+With the sky set to **By time** you can turn on **Sun and moon as in your sky**: only then does the app ask for your location, and the approximate one is enough. It is the only permission, it is optional, and without it your time zone is used.
 
 ### Mac (experimental)
 
@@ -162,6 +174,8 @@ In the settings, **Suggest an idea** opens a pre-filled GitHub form in your brow
 
 The program never connects to the internet by itself: it only opens your browser when you press a GitHub button. It reads the position, name and image of your desktop icons only to place snow on them, and does not save them. Preferences are kept in `HKCU\Software\SnowDesk`.
 
+On Android your location, if you allow it, is rounded to about 10 km and saved only on the phone, outside backups. The app has no internet permission, so it cannot send it. It is read only while the settings are open and deleted when you turn the option off.
+
 ---
 
 ## Compilare / Building
@@ -176,6 +190,7 @@ build.bat         # Windows
 | File | |
 |---|---|
 | `src/sim.h` | simulazione e disegno, indipendenti da Windows / simulation and drawing, platform-independent |
+| `src/cielo.h` | ora del giorno, sole e luna / time of day, sun and moon |
 | `src/gatto.h` | disegno del gatto delle nevi / snowcat artwork |
 | `src/main.cpp` | desktop di Windows e icone / Windows desktop and icons |
 | `src/host.h` | parte comune ad Android, KDE e Mac / shared by Android, KDE and Mac |

@@ -25,12 +25,13 @@ class SnowItem : public QQuickItem {
     Q_PROPERTY(int fps MEMBER m_fps WRITE setFps)
     Q_PROPERTY(int seed MEMBER m_seed WRITE setSeed)
     Q_PROPERTY(int raise MEMBER m_raise WRITE setRaise)      // altezza della base in piu', in per mille dello schermo
+    Q_PROPERTY(int sky MEMBER m_sky WRITE setSky)            // 0 notte, 1 giorno, 2 segue l'ora
     Q_PROPERTY(QUrl image MEMBER m_image WRITE setImage)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     using Job = std::function<void(Host&)>;
     struct Seen { QString look; std::vector<float> base; bool pending = false; };
 
-    QVariantList m_params; bool m_running = true; int m_fps = 30, m_seed = 7, m_raise = 0; QUrl m_image; QString m_status;
+    QVariantList m_params; bool m_running = true; int m_sky = 0, m_fps = 30, m_seed = 7, m_raise = 0; QUrl m_image; QString m_status;
     std::thread m_thread; std::mutex m_mx; std::condition_variable m_cv; std::vector<Job> m_jobs; QImage m_front; bool m_quit = false, m_go = false; int m_ms = 33;
     QTimer m_poll, m_resize; QElapsedTimer m_clock; QPointer<QQuickWindow> m_win; QHash<QString, Seen> m_seen; QPointer<QQuickItem> m_area;
     double m_scale = 1; int m_floor = -1; QSize m_size; QPointF m_last, m_press, m_vel; qint64 m_lastT = 0; bool m_havePos = false, m_drag = false; QString m_pressIcon; QSet<QString> m_selected; QList<QPair<QString, QRectF>> m_rects;
@@ -52,6 +53,7 @@ public:
     }
     void setRunning(bool r) { m_running = r; { std::lock_guard<std::mutex> l(m_mx); m_go = r && !m_size.isEmpty(); } m_cv.notify_all(); }
     void setFps(int f) { m_fps = f; std::lock_guard<std::mutex> l(m_mx); m_ms = 1000 / std::max(10, std::min(120, f)); }
+    void setSky(int s) { m_sky = s; post([s](Host& h) { h.setSky(s); }); }
     void setSeed(int s) { if (s != m_seed) { m_seed = s; m_floor = -1; m_resize.start(); } }
     void setRaise(int r) { if (r != m_raise) { m_raise = r; m_resize.start(); } }
     void setImage(const QUrl& u) { if (u != m_image) { m_image = u; m_floor = -1; m_resize.start(); } }

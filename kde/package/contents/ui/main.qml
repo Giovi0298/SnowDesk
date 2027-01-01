@@ -15,6 +15,7 @@ WallpaperItem {
         params: { const c = root.c; return [c.Snow, c.Wind, c.IconSnow ? 1 : 0, c.Hold, c.Pointer ? 1 : 0, c.Mount ? 1 : 0, c.Height, c.Lift ? 1 : 0, c.Tow ? 1 : 0, c.Ski ? 1 : 0, c.SkiFloor ? 1 : 0, c.SkiMount ? 1 : 0, c.SkiAmount, c.SkiFall ? 1 : 0, c.Cat ? 1 : 0, c.CatFloor ? 1 : 0, c.CatMount ? 1 : 0, c.CatMode, c.CatHi, c.CatLo, c.CatEvery]; }
         fps: root.c.Fps
         seed: root.c.Seed
+        sky: root.c.Sky
         raise: root.c.Raise
         image: root.c.Image
         running: !(root.c.Pause && covered.item && covered.item.covered)
