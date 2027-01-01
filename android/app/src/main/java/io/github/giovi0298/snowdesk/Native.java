@@ -14,6 +14,8 @@ final class Native {
     static native void shift(long p, float dx, float dt);
     static native void swipe(long p, float x0, float y0, float x1, float y1, float dt);
     static native void tap(long p, float x, float y);
+    static native void sky(long p, int mode, double lat, double lon);
+    static native float daylight(long p);
     static native void cat(long p);
     static native void clear(long p);
     static native void settle(long p);

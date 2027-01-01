@@ -228,12 +228,13 @@ static void setAutorun(bool on) {
 }
 
 // ---------------------------------------------------------------- parametri (tutti interi, salvati nel registro)
+static SkyClock skyClock;
 struct Cfg {
     int snow = 100, wind = 100, iconSnow = 1, hold = 100, mouse = 1;
     int mount = 1, height = 100, lift = 1, tow = 1;
     int ski = 1, skiFloor = 1, skiMount = 1, skiAmount = 1, skiFall = 1;
     int cat = 1, catFloor = 1, catMount = 1, catMode = 0, hi = 25, lo = 10, every = 60;     // catMode: 0 neve alta, 1 a intervalli, 2 solo a comando
-    int own = 0;
+    int own = 0, sky = 0;                                                                   // sky: 0 notte, 1 giorno, 2 segue l'ora
 };
 static Cfg cfg;
 struct CfgKey { const wchar_t* name; int Cfg::* v; int mn, mx; };
@@ -242,7 +243,7 @@ static const CfgKey cfgKeys[] = {
     { L"Montagne", &Cfg::mount, 0, 1 }, { L"AltezzaMontagne", &Cfg::height, 50, 140 }, { L"Seggiovie", &Cfg::lift, 0, 1 }, { L"Skilift", &Cfg::tow, 0, 1 },
     { L"Sciatori", &Cfg::ski, 0, 1 }, { L"SciatoriBase", &Cfg::skiFloor, 0, 1 }, { L"SciatoriMonti", &Cfg::skiMount, 0, 1 }, { L"SciatoriQuanti", &Cfg::skiAmount, 0, 2 }, { L"SciatoriCadono", &Cfg::skiFall, 0, 1 },
     { L"Gatti", &Cfg::cat, 0, 1 }, { L"GattoBase", &Cfg::catFloor, 0, 1 }, { L"GattoMonti", &Cfg::catMount, 0, 1 }, { L"GattoQuando", &Cfg::catMode, 0, 2 },
-    { L"SogliaAlta", &Cfg::hi, 8, 80 }, { L"SogliaBassa", &Cfg::lo, 2, 60 }, { L"GattoOgni", &Cfg::every, 10, 600 }, { L"SfondoPersonale", &Cfg::own, 0, 1 } };
+    { L"SogliaAlta", &Cfg::hi, 8, 80 }, { L"SogliaBassa", &Cfg::lo, 2, 60 }, { L"GattoOgni", &Cfg::every, 10, 600 }, { L"SfondoPersonale", &Cfg::own, 0, 1 }, { L"Cielo", &Cfg::sky, 0, 2 } };
 static void loadCfg() {
     // chi viene dalla 1.1 ritrova le sue scelte
     const int si[] = { 45, 100, 260 }, th[][2] = { { 15, 6 }, { 25, 10 }, { 45, 18 } };
@@ -263,7 +264,7 @@ static void applyCfg() {
     W.iconSnow = cfg.iconSnow;
     W.mountK = cfg.height / 100.f; W.skiOn = cfg.ski; W.skiFloor = cfg.skiFloor; W.skiMount = cfg.skiMount; W.skiAmount = cfg.skiAmount; W.skiFall = cfg.skiFall;
     W.catOn = cfg.cat; W.catFloor = cfg.catFloor; W.catMount = cfg.catMount; W.catAuto = cfg.catMode == 0; W.catEvery = cfg.catMode == 1 ? (float)cfg.every : 0.f;
-    W.catHi = (float)cfg.hi; W.catLo = (float)cfg.lo; W.liftOn = cfg.lift; W.towOn = cfg.tow;
+    skyClock.set(cfg.sky, NAN, NAN); W.catHi = (float)cfg.hi; W.catLo = (float)cfg.lo; W.liftOn = cfg.lift; W.towOn = cfg.tow;
     if (!first) {
         if (old.mount != cfg.mount) setMounts(cfg.mount);
         if (old.height != cfg.height) planNow = true;
@@ -302,13 +303,23 @@ static BOOL CALLBACK monCb(HMONITOR m, HDC, LPRECT, LPARAM p) {
     return TRUE;
 }
 
+static SkyPainter skyPainter; static int skyTag = 0; static bool skyOwn = false; static std::vector<IRect> skyMons;
+static std::vector<uint32_t> paintScenes(const Sky& s, int w, int h, std::vector<IRect> mons, float S, uint32_t sd) {
+    std::vector<uint32_t> v((size_t)w * h, 0xFF000000u); for (size_t i = 0; i < mons.size(); i++) renderScene(v.data(), w, mons[i], S, sd + (uint32_t)i * 31, s); return v;
+}
+// Il cielo segue l'ora: si ridipinge in disparte, poi si scambia.
+static void stepSky() {
+    if (skyPainter.take() && skyPainter.tag == skyTag) { W.sky = skyPainter.sky; C.swapScene(std::move(skyPainter.out)); }
+    Sky s; if (skyOwn || skyPainter.busy() || !skyClock.due(C.W, C.H, s)) return;
+    const int w = C.W, h = C.H; const float S = W.S; const uint32_t sd = seed; auto m = skyMons; skyPainter.start(s, skyTag, [=](const Sky& k) { return paintScenes(k, w, h, m, S, sd); });
+}
+
 static void buildBackground(const std::vector<RECT>& full) {
+    skyTag++; skyMons.clear(); for (auto& r : full) skyMons.push_back({ r.left - vs.left, r.top - vs.top, r.right - vs.left, r.bottom - vs.top });
     std::fill(bg.begin(), bg.end(), 0xFF000000u);
-    if (!(cfg.own && drawOwnWallpaper(full)))
-        for (size_t i = 0; i < full.size(); i++) {
-            const RECT& r = full[i];
-            renderScene(bg.data(), C.W, { r.left - vs.left, r.top - vs.top, r.right - vs.left, r.bottom - vs.top }, W.S, seed + (uint32_t)i * 31);
-        }
+    skyOwn = cfg.own && drawOwnWallpaper(full); skyClock.force = false; skyClock.shown = W.sky = skyOwn ? cielo::night() : skyClock.now();
+    if (!skyOwn)
+        bg = paintScenes(W.sky, C.W, C.H, skyMons, W.S, seed), C.bg = bg.data();
     for (auto& p : bg) p |= 0xFF000000u;
     C.scene = bg; C.drawn.clear();
     std::copy(bg.begin(), bg.end(), C.px); C.dirty.clear();
@@ -514,7 +525,7 @@ static void frame() {
     float dt = float(double(now.QuadPart - prev.QuadPart) / fq.QuadPart);
     if (dt < 0.004f) return;
     prev = now; dt = std::min(dt, 0.05f);
-    GdiFlush(); syncIcons(); mouse(dt); planMounts(); W.step(dt); C.render(W);
+    GdiFlush(); syncIcons(); mouse(dt); planMounts(); stepSky(); W.step(dt); C.render(W);
     if (outlines) for (auto& ic : icons) for (int c = 0; c < ic.s->w(); c++) if (ic.s->base[c] < NOBASE) {
         IRect r{ (int)std::lround(ic.s->x) - C.ox + c, (int)(ic.s->y + ic.s->base[c]) - C.oy - 2, 0, 0 }; r.r = r.l + 1; r.b = r.t + 2;
         if (C.clip(r)) { for (int y = r.t; y < r.b; y++) C.px[(size_t)y * C.W + r.l] = 0xFFFF3040; C.dirty.push_back(r); }

@@ -24,6 +24,7 @@
     <entry name="CatLo" type="Int"><default>10</default></entry>
     <entry name="CatEvery" type="Int"><default>60</default></entry>
     <entry name="Fps" type="Int"><default>30</default></entry>
+    <entry name="Sky" type="Int"><default>0</default></entry>
     <entry name="Seed" type="Int"><default>7</default></entry>
     <entry name="Raise" type="Int"><default>0</default></entry>
     <entry name="Image" type="String"><default></default></entry>

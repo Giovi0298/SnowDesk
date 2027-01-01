@@ -31,6 +31,15 @@ if n:
 P
 sleep 1; s 7-griglia; adb shell input keyevent HOME; sleep 25; s 8-home-icone; adb shell input swipe 500 1900 500 1500 60
 adb shell am start -n $P/.SettingsActivity; sleep 2; for i in 1 2 3; do adb shell input swipe 500 2000 500 300 500; done; sleep 2; s 9-altro
+# cielo: giorno, poi segue l'ora con la posizione vera (finta: Roma) all'alba, di pomeriggio e di notte
+adb root > /dev/null; sleep 4; adb wait-for-device; adb emu geo fix 12.5 41.9; adb shell settings put global auto_time 0; adb shell settings put global auto_time_zone 0
+cerca() { for i in 1 2 3 4 5 6 7 8; do R=$(tapon "$@"); echo "$R"; case "$R" in toccato*) return;; esac; adb shell input swipe 500 1500 500 1000 400; sleep 1; done; }
+ora() { adb shell date "$1" > /dev/null; adb shell input keyevent HOME; sleep 36; s "$2"; }
+adb shell am force-stop $P; adb shell am start -n $P/.SettingsActivity; sleep 4; adb shell input keyevent HOME; sleep 1; adb shell am start -n $P/.SettingsActivity; sleep 3; cerca "Day"; sleep 1; s a-cielo-giorno; adb shell input keyevent HOME; sleep 6; s b-home-giorno
+adb shell am start -n $P/.SettingsActivity; sleep 2; cerca "By time"; sleep 1; cerca "Sun and moon as in your sky"; sleep 2; s c-permesso; tapon "While using the app"; for i in 1 2 3; do adb emu geo fix 12.5 41.9 > /dev/null; sleep 2; done; s d-cielo-ora
+echo "luogo: $(adb shell cat /data/data/$P/no_backup/luogo)"; adb shell dumpsys package $P | grep -E "ACCESS_.*granted|INTERNET"
+ora 010107302027.00 e-alba; ora 010113002027.00 f-pomeriggio; ora 011520002027.00 g-sera
+adb shell am start -n $P/.SettingsActivity; sleep 2; cerca "Sun and moon as in your sky"; sleep 1; adb shell ls /data/data/$P/no_backup/ | sed 's/^/rimasto: /'
 adb logcat -d | grep -E "AndroidRuntime|FATAL|SIGSEGV|libc    :|$P.*(rror|xception)" | head -40; adb shell pidof $P && echo VIVO
 pip install -q pillow 2>/dev/null || pip install -q --break-system-packages pillow; python3 - <<'P'
 import base64,glob,io

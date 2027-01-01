@@ -14,6 +14,23 @@ struct Host {
     World W; Canvas C; std::vector<uint32_t> px, bg; std::map<std::string, HIcon> icons;
     int w = 0, h = 0, floorY = 0; uint32_t seed = 1; Surf *floor = nullptr, *mount = nullptr; bool replan = false; float planWait = 0;
 
+    SkyClock clock; SkyPainter painter; bool own = false;
+    static std::vector<uint32_t> paint(int w, int h, int floorY, float S, uint32_t seed, const Sky& sky) {
+        std::vector<uint32_t> v((size_t)w * h, 0xFF000000u); renderScene(v.data(), w, { 0, 0, w, floorY }, S, seed, sky); const float D = sky.day; auto m = [&](float a, float b) { return a + (b - a) * D; };
+        for (int y = floorY; y < h; y++) {                  // sotto la base: manto nevoso, dove il telefono tiene la barra delle app
+            float t = std::min(1.f, (y - floorY) / (150.f * S)); int r = (int)(m(178, 206) - m(92, 34) * t), g = (int)(m(201, 222) - m(90, 30) * t), b = (int)(m(231, 240) - m(80, 22) * t);
+            for (int x = 0; x < w; x++) { int n = (int)(hash1(x * 7919 + y * 104729, seed) * 5) - 2; v[(size_t)y * w + x] = 0xFF000000u | ((r + n) << 16) | ((g + n) << 8) | (b + n); }
+        }
+        return v;
+    }
+    // modo: SkyClock::NIGHT, DAY o TIME; lat e lon NAN se non si conoscono
+    void setSky(int mode, double lat = NAN, double lon = NAN) { clock.set(mode, lat, lon); }
+    void stepSky() {
+        if (own || !w) return;
+        if (painter.take()) { W.sky = painter.sky; C.swapScene(std::move(painter.out)); }
+        Sky s; if (!painter.busy() && clock.due(w, h, s)) { const int a = w, b = h, f = floorY; const float S = W.S; const uint32_t sd = seed; painter.start(s, 0, [=](const Sky& k) { return paint(a, b, f, S, sd, k); }); }
+    }
+
     // custom: immagine w*h 0xAARRGGBB al posto del paesaggio, oppure nullptr
     void resize(int w_, int h_, int floorY_, float S, uint32_t seed_, const uint32_t* custom) {
         const bool same = floor && w_ == w && h_ == h && floorY_ == floorY && S == W.S; std::vector<float> hf, hm, bm;
@@ -23,14 +40,8 @@ struct Host {
         W.mons.push_back({ 0, 0, w, floorY }); W.maxFlakes = 5000;
         floor = W.add(true, 0, (float)floorY, std::vector<float>(w, 0.f)); floor->maxH = std::max(60 * S, floorY * 0.13f);
         bg.assign((size_t)w * h, 0xFF000000u);
-        if (custom) for (size_t i = 0; i < bg.size(); i++) bg[i] = custom[i] | 0xFF000000u;
-        else {
-            renderScene(bg.data(), w, { 0, 0, w, floorY }, S, seed);
-            for (int y = floorY; y < h; y++) {              // sotto la base: manto nevoso, dove il telefono tiene la barra delle app
-                float t = std::min(1.f, (y - floorY) / (150.f * S)); int r = (int)(178 - 92 * t), g = (int)(201 - 90 * t), b = (int)(231 - 80 * t);
-                for (int x = 0; x < w; x++) { int n = (int)(hash1(x * 7919 + y * 104729, seed) * 5) - 2; bg[(size_t)y * w + x] = 0xFF000000u | ((r + n) << 16) | ((g + n) << 8) | (b + n); }
-            }
-        }
+        painter.cancel(); own = custom != nullptr; clock.force = false; clock.shown = W.sky = own ? cielo::night() : clock.now();
+        if (custom) for (size_t i = 0; i < bg.size(); i++) bg[i] = custom[i] | 0xFF000000u; else bg = paint(w, h, floorY, S, seed, W.sky);
         C.W = w; C.H = h; C.ox = C.oy = 0; C.scene = bg; C.drawn.clear(); C.dirty.clear(); px = bg; C.px = px.data(); C.bg = bg.data();
         if (same) floor->h = hf;
         if (par[MOUNT]) { newMount(); if (same && !hm.empty()) { mount->h = hm; mount->base = bm; mount->target = bm; } }
@@ -97,7 +108,7 @@ struct Host {
 
     void step(float dt) {
         if (!floor) return;
-        stepDrag(dt); planWait -= dt;
+        stepSky(); stepDrag(dt); planWait -= dt;
         if (mount && (replan || dragging()) && planWait <= 0) {
             replan = false; planWait = 0.15f; std::vector<IRect> b;
             for (auto& p : icons) if (p.second.plan) { const HIcon& i = p.second; const float m = i.size * 0.29f; const float x = i.st == REST ? i.hx : i.s->x, y = i.st == REST ? i.hy : i.s->y; b.push_back({ (int)(x - m), (int)y, (int)(x + i.size + m), (int)(y + i.size * 1.8f) }); }

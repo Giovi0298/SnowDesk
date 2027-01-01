@@ -16,7 +16,7 @@ S
 swiftc -O m.swift -o m 2>&1 | tail -3
 BY=$(grep -oE "base [0-9]+ scala [0-9.]+" app.log | head -1 | awk '{printf "%d", $2/$4-8}'); ./m 200 $BY 900; s 2-mouse
 XY=$(grep -A9 "icone" app.log | grep "cartella 1" | tail -1 | grep -oE "[0-9]+,[0-9]+" | head -1); echo "base $BY cartella $XY"; [ -n "$XY" ] && ./m ${XY%,*} ${XY#*,} $((${XY%,*} - 320)) $((${XY#*,} + 120)) & sleep 2.2; s 3-trascino; wait %2 2>/dev/null; sleep 3; s 4-rilasciata
-defaults write $B started -bool false; kill $P; sleep 1; (SNOWDESK_DEBUG=1 ./dist/SnowDesk.app/Contents/MacOS/SnowDesk > app2.log 2>&1 &) ; sleep 6; s 5-impostazioni
+defaults write $B sky -int 1; sleep 1; defaults write $B started -bool false; kill $P; sleep 1; (SNOWDESK_DEBUG=1 ./dist/SnowDesk.app/Contents/MacOS/SnowDesk > app2.log 2>&1 &) ; sleep 6; s 5-impostazioni
 pgrep SnowDesk > /dev/null && echo MAC-VIVO; cat app.log | head -40; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i snow; killall SnowDesk
 python3 -m venv v && v/bin/pip install -q pillow && v/bin/python - <<'P'
 import base64,glob,io

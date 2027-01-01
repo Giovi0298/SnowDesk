@@ -34,6 +34,7 @@ Kirigami.FormLayout {
     property alias cfg_Raise: fRaise.value
     property alias cfg_Pause: fPause.checked
     property alias cfg_Image: fImage.text
+    property alias cfg_Sky: fSky.currentIndex
     property int cfg_Fps: 30
     property int cfg_Seed: 7
     function t(it, en) { return Qt.locale().name.startsWith("it") ? it : en; }
@@ -91,6 +92,7 @@ Kirigami.FormLayout {
         QQC2.Button { icon.name: "document-open"; text: t("Scegli…", "Choose…"); onClicked: dialog.open() }
         QQC2.Button { icon.name: "edit-clear"; enabled: fImage.text.length > 0; onClicked: fImage.text = ""; QQC2.ToolTip.text: t("Torna al paesaggio", "Back to the scenery"); QQC2.ToolTip.visible: hovered; Accessible.name: QQC2.ToolTip.text }
     }
+    QQC2.ComboBox { id: fSky; Kirigami.FormData.label: t("Cielo:", "Sky:"); model: [t("Notte", "Night"), t("Giorno", "Day"), t("Segue l'ora", "Follows the time")]; enabled: fImage.text.length === 0 }
     QQC2.Button { text: t("Nuovo paesaggio", "New scenery"); enabled: fImage.text.length === 0; onClicked: form.cfg_Seed = Math.floor(Math.random() * 2147483647) }
     RowLayout { Kirigami.FormData.label: t("Alza la base:", "Raise the ground:")
         QQC2.Slider { id: fRaise; from: 0; to: 200; stepSize: 5; snapMode: QQC2.Slider.SnapAlways; Layout.preferredWidth: Kirigami.Units.gridUnit * 14 }
