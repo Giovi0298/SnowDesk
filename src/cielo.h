@@ -72,15 +72,16 @@ inline Sky real(double unix_, double lat, double lon) {
 
 // Decide quando il cielo va ridisegnato.
 struct SkyClock {
-    enum { NIGHT, DAY, TIME }; int mode = NIGHT; double lat = NAN, lon = NAN, shift = 0;       // shift: secondi, per le prove
+    static constexpr double NOWHERE = 999;              // posizione sconosciuta (non NaN: con -ffast-math il confronto non funziona)
+    enum { NIGHT, DAY, TIME }; int mode = NIGHT; double lat = NOWHERE, lon = NOWHERE, shift = 0;       // shift: secondi, per le prove
     Sky shown; double last = 0; bool force = false;     // last: ora vera dell'ultimo controllo, cosi' dopo una pausa si aggiorna subito
     Sky now() const {
         if (mode == NIGHT) return cielo::night();
         if (mode == DAY) return cielo::noon();
-        double a = lat, o = lon; if (std::isnan(a) || std::isnan(o)) cielo::guess(a, o);
+        double a = lat, o = lon; if (std::fabs(a) > 90 || std::fabs(o) > 360) cielo::guess(a, o);
         return cielo::real((double)time(nullptr) + shift, a, o);
     }
-    void set(int m, double a, double o) { if (m != mode || !(a == lat || (std::isnan(a) && std::isnan(lat))) || !(o == lon || (std::isnan(o) && std::isnan(lon)))) { mode = m; lat = a; lon = o; force = true; } }
+    void set(int m, double a, double o) { if (m != mode || a != lat || o != lon) { mode = m; lat = a; lon = o; force = true; } }
     bool due(int w, int h, Sky& out) {
         const double t = (double)time(nullptr) + shift; if (!force && (mode != TIME || std::fabs(t - last) < 30)) return false;
         last = t; out = now(); const Sky& a = shown; float c = 0; for (int i = 0; i < 4; i++) for (int k = 0; k < 3; k++) c = std::max(c, std::fabs(out.col[i][k] - a.col[i][k]));

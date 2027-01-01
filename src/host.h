@@ -23,8 +23,8 @@ struct Host {
         }
         return v;
     }
-    // modo: SkyClock::NIGHT, DAY o TIME; lat e lon NAN se non si conoscono
-    void setSky(int mode, double lat = NAN, double lon = NAN) { clock.set(mode, lat, lon); }
+    // modo: SkyClock::NIGHT, DAY o TIME; lat e lon NOWHERE se non si conoscono
+    void setSky(int mode, double lat = SkyClock::NOWHERE, double lon = SkyClock::NOWHERE) { clock.set(mode, lat, lon); }
     void stepSky() {
         if (own || !w) return;
         if (painter.take()) { W.sky = painter.sky; C.swapScene(std::move(painter.out)); }

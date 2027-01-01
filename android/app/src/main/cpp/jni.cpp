@@ -28,7 +28,7 @@ F(void, icons)(JNIEnv* e, jclass, jlong p, jfloatArray xy, jint size, jint shape
 F(void, shift)(JNIEnv*, jclass, jlong p, jfloat dx, jfloat dt) { A(p)->h.shiftIcons(dx, dt); }
 F(void, swipe)(JNIEnv*, jclass, jlong p, jfloat x0, jfloat y0, jfloat x1, jfloat y1, jfloat dt) { A(p)->h.W.brush(x0, y0, x1, y1, dt); }
 F(void, tap)(JNIEnv*, jclass, jlong p, jfloat x, jfloat y) { A(p)->h.tap(x, y); }
-// lat e lon NaN se non si conoscono
+// lat e lon 999 se non si conoscono
 F(void, sky)(JNIEnv*, jclass, jlong p, jint mode, jdouble lat, jdouble lon) { A(p)->h.setSky(mode, lat, lon); }
 F(jfloat, daylight)(JNIEnv*, jclass, jlong p) { return A(p)->h.W.sky.day; }
 F(void, cat)(JNIEnv*, jclass, jlong p) { A(p)->h.W.startCat(); }

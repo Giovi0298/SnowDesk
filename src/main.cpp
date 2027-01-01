@@ -264,7 +264,7 @@ static void applyCfg() {
     W.iconSnow = cfg.iconSnow;
     W.mountK = cfg.height / 100.f; W.skiOn = cfg.ski; W.skiFloor = cfg.skiFloor; W.skiMount = cfg.skiMount; W.skiAmount = cfg.skiAmount; W.skiFall = cfg.skiFall;
     W.catOn = cfg.cat; W.catFloor = cfg.catFloor; W.catMount = cfg.catMount; W.catAuto = cfg.catMode == 0; W.catEvery = cfg.catMode == 1 ? (float)cfg.every : 0.f;
-    skyClock.set(cfg.sky, NAN, NAN); W.catHi = (float)cfg.hi; W.catLo = (float)cfg.lo; W.liftOn = cfg.lift; W.towOn = cfg.tow;
+    skyClock.set(cfg.sky, SkyClock::NOWHERE, SkyClock::NOWHERE); W.catHi = (float)cfg.hi; W.catLo = (float)cfg.lo; W.liftOn = cfg.lift; W.towOn = cfg.tow;
     if (!first) {
         if (old.mount != cfg.mount) setMounts(cfg.mount);
         if (old.height != cfg.height) planNow = true;

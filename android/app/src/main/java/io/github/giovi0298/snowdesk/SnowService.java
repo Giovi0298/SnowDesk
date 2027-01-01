@@ -85,7 +85,7 @@ public class SnowService extends WallpaperService {
                 go();
             });
         }
-        private void sky() { double[] q = Prefs.get(prefs, "skyReal") == 1 ? Prefs.place(SnowService.this) : null; Native.sky(p, Prefs.get(prefs, "sky"), q == null ? Double.NaN : q[0], q == null ? Double.NaN : q[1]); }
+        private void sky() { double[] q = Prefs.get(prefs, "skyReal") == 1 ? Prefs.place(SnowService.this) : null; Native.sky(p, Prefs.get(prefs, "sky"), q == null ? 999 : q[0], q == null ? 999 : q[1]); }
         private void go() { snow.removeCallbacks(tick); last = SystemClock.uptimeMillis(); next = last; if (running && ready) snow.post(tick); }
         private boolean saving() { PowerManager m = (PowerManager) getSystemService(POWER_SERVICE); return m != null && m.isPowerSaveMode(); }
 

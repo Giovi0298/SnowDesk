@@ -36,7 +36,7 @@ adb root > /dev/null; sleep 4; adb wait-for-device; adb emu geo fix 12.5 41.9; a
 cerca() { for i in $(seq 1 16); do R=$(tapon "$@"); echo "$R"; case "$R" in toccato*) return;; esac; adb shell input swipe 60 1900 60 900 500; sleep 1; done; }
 ora() { adb shell date "$1" > /dev/null; adb shell input keyevent HOME; sleep 36; s "$2"; }
 adb shell input keyevent HOME; sleep 2; adb shell am start -n $P/.SettingsActivity; sleep 3; cerca "Day"; sleep 1; s a-cielo-giorno; adb shell input keyevent HOME; sleep 6; s b-home-giorno
-adb shell am start -n $P/.SettingsActivity; sleep 2; cerca "By time"; sleep 1; cerca "Sun and moon as in your sky"; sleep 2; s c-permesso; tapon "While using the app"; for i in 1 2 3; do adb emu geo fix 12.5 41.9 > /dev/null; sleep 2; done; s d-cielo-ora
+adb shell am start -n $P/.SettingsActivity; sleep 2; cerca "By time"; sleep 1; cerca "Sun and moon as in your sky"; sleep 2; s c-permesso; tapon "While using the app"; for i in $(seq 1 20); do adb emu geo fix 12.5 41.9 > /dev/null; sleep 2; done; adb shell input swipe 60 1900 60 1200 500; sleep 1; s d-cielo-ora; adb shell dumpsys location | grep -iE "snowdesk|last location|provider \[|enabled" | head -30
 echo "luogo: $(adb shell cat /data/data/$P/no_backup/luogo)"; adb shell dumpsys package $P | grep -E "ACCESS_.*granted|INTERNET"
 ora 010107302027.00 e-alba; ora 010113002027.00 f-pomeriggio; ora 011520002027.00 g-sera
 adb shell am start -n $P/.SettingsActivity; sleep 2; cerca "Sun and moon as in your sky"; sleep 1; s h-spento; adb shell ls /data/data/$P/no_backup/ | sed 's/^/rimasto: /'

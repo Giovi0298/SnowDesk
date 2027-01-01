@@ -16,7 +16,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.location.Criteria;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -145,17 +144,20 @@ public class SettingsActivity extends Activity {
     private void locate(boolean ask) {
         if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) { if (ask) requestPermissions(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION }, PICK_PLACE); return; }
         LocationManager m = (LocationManager) getSystemService(LOCATION_SERVICE); if (m == null) return;
-        try {
-            Location best = null; for (String s : m.getProviders(true)) { Location l = m.getLastKnownLocation(s); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; }
-            located(best); if (best != null && System.currentTimeMillis() - best.getTime() < 6 * 3600 * 1000L) return;
-            String s = m.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? LocationManager.NETWORK_PROVIDER : m.getBestProvider(new Criteria(), true); if (s == null) { if (ask) toast(t("Attiva la posizione del telefono e riapri questa pagina.", "Turn on the phone's location and reopen this page.")); return; }
+        Location best = null; java.util.List<String> on = new java.util.ArrayList<>();
+        for (String s : m.getProviders(true)) try { if (!s.equals(LocationManager.PASSIVE_PROVIDER)) on.add(s); Location l = m.getLastKnownLocation(s); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; } catch (SecurityException e) { on.remove(s); }
+        if (best != null) located(best);
+        if (best != null && System.currentTimeMillis() - best.getTime() < 6 * 3600 * 1000L) return;
+        if (on.isEmpty()) { if (ask) toast(t("Attiva la posizione del telefono e riapri questa pagina.", "Turn on the phone's location and reopen this page.")); return; }
+        // una lettura sola da ogni fonte accesa: risponde la prima che puo'
+        for (String s : on) try {
             if (Build.VERSION.SDK_INT >= 30) m.getCurrentLocation(s, null, getMainExecutor(), this::located);
             else m.requestSingleUpdate(s, new LocationListener() { @Override public void onLocationChanged(Location l) { located(l); } @Override public void onStatusChanged(String a, int b, Bundle c) {} @Override public void onProviderEnabled(String a) {} @Override public void onProviderDisabled(String a) {} }, getMainLooper());
-        } catch (SecurityException | IllegalArgumentException e) { /* si resta sul fuso orario */ }
+        } catch (SecurityException | IllegalArgumentException e) { /* si prova la fonte successiva */ }
     }
     @Override public void onRequestPermissionsResult(int code, String[] what, int[] res) {
         super.onRequestPermissionsResult(code, what, res); if (code != PICK_PLACE) return;
-        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) locate(false); else { set("skyReal", 0); toast(t("Senza posizione, sole e luna seguono il fuso orario.", "Without location, sun and moon follow your time zone.")); }
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) locate(true); else { set("skyReal", 0); toast(t("Senza posizione, sole e luna seguono il fuso orario.", "Without location, sun and moon follow your time zone.")); }
     }
 
     // ---- azioni
