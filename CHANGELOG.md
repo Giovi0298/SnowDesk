@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0
+
+**IT**
+- **SnowDesk per Mac, versione sperimentale** (macOS 11 o successivo, Intel e Apple Silicon): neve sulle icone della Scrivania, montagne, impianti, sciatori e gatti, sopra il Dock. Verificata solo da prove automatiche su un Mac virtuale: nessuna persona l'ha ancora provata.
+- Il README spiega perché non c'è una versione per iPhone e iPad.
+
+**EN**
+- **SnowDesk for Mac, experimental** (macOS 11 or later, Intel and Apple Silicon): snow on desktop icons, mountains, lifts, skiers and snowcats, above the Dock. Only checked by automated tests on a virtual Mac: no person has tried it yet.
+- The README explains why there is no iPhone or iPad version.
+
 ## 1.5.0
 
 **IT**
